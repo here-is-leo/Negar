@@ -752,3 +752,42 @@ body.dark .collab-reconnect{color:#FCD34D}
   body:has(.collab-badge.show) .zoom-badge{bottom:118px;left:12px}
   .share-grid{grid-template-columns:1fr}
 }
+
+
+/* Accessibility and reduced-motion preferences */
+.colors button:focus-visible,
+.widths button:focus-visible,
+.pen-styles button:focus-visible,
+.recent-colors button:focus-visible,
+.layer-btn:focus-visible,
+.collab-member-remove:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:3px;
+}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{
+    scroll-behavior:auto !important;
+    animation-duration:.01ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;
+  }
+}
+
+/* Keep the action bar usable on narrow touch screens without covering the brand. */
+.topbar{
+  max-width:calc(100vw - 24px);
+  overflow-x:auto;
+  scrollbar-width:none;
+}
+.topbar::-webkit-scrollbar{display:none}
+.topbar > *{flex:0 0 auto}
+
+@media(max-width:800px){
+  .topbar{
+    left:auto;
+    right:12px;
+    transform:none;
+    max-width:calc(100vw - 150px);
+  }
+}

@@ -14,6 +14,15 @@ const checks = [
   ['Import path de-duplicates element IDs', /var usedIds = Object\.create\(null\)/.test(js)],
   ['Main stylesheet is non-empty', css.length > 10000],
   ['Application script is non-empty', js.length > 100000],
+  ['CSP no longer permits unsafe-inline or unsafe-eval scripts', !/script-src[^;]*unsafe-(?:inline|eval)/.test(html)],
+  ['Inline event-handler attributes are absent', !/\son[a-z]+\s*=/i.test(html)],
+  ['Context-menu labels are inserted as text', /label\.textContent = String\(item\.label/.test(js)],
+  ['Raster image upload has a file-size ceiling', /MAX_IMAGE_FILE_BYTES = 8 \* 1024 \* 1024/.test(js)],
+  ['PDF upload has a file-size ceiling', /MAX_PDF_FILE_BYTES = 25 \* 1024 \* 1024/.test(js)],
+  ['PDF page rendering has a pixel-memory ceiling', /maxPixels = 16000000/.test(js)],
+  ['Theme preference reads are guarded', /try \{\s*if \(localStorage\.getItem\('theme'\)/.test(js)],
+  ['Canvas has an accessible label', /<canvas[^>]*aria-label="بوم ترسیم نگار"/.test(html)],
+  ['Reduced-motion preference is respected', /prefers-reduced-motion: reduce/.test(css)],
 ];
 let failed = 0;
 for (const [name, ok] of checks) {

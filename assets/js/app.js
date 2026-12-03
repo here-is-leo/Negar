@@ -5,7 +5,7 @@
 // ═════════════════════════════════════════════════════════
 // APP VERSION
 // ═════════════════════════════════════════════════════════
-var APP_VERSION = '1.4.1';
+var APP_VERSION = '1.4.2';
 
 // ═════════════════════════════════════════════════════════
 // LOGGER
@@ -48,6 +48,8 @@ var RE_PATH     = /^[MLQCZHVmlqczhv0-9 ,.\-]{1,8000}$/;
 
 var MAX_IMPORT_ELEMENTS  = 10000;
 var MAX_IMAGE_SRC_LENGTH = 8 * 1024 * 1024;
+var MAX_IMAGE_FILE_BYTES = 8 * 1024 * 1024;
+var MAX_PDF_FILE_BYTES = 25 * 1024 * 1024;
 var MAX_TEXT_LEN         = 5000;
 var MAX_POINTS           = 20000;
 var MAX_PATH_LEN         = 8000;
@@ -144,6 +146,8 @@ try {
 } catch(e){ state.usePressure = true; }
 
 document.body.dataset.tool = state.tool;
+var brandLogo = document.querySelector('.brand-badge__mark');
+if (brandLogo) brandLogo.addEventListener('error', function(){ brandLogo.hidden = true; });
 
 var imageCache = {};
 var recentColors = [];
@@ -153,7 +157,7 @@ if (!Array.isArray(recentColors)) recentColors = [];
 // ═════════════════════════════════════════════════════════
 // ELEMENT SANITIZATION
 // ═════════════════════════════════════════════════════════
-var ALLOWED_TOOLS = ['pen','highlighter','line','arrow','rect','ellipse','text','image','stencil'];
+var ALLOWED_TOOLS = ['pen','highlighter','line','arrow','rect','ellipse','text','image','stencil','pdf'];
 
 function validateElement(el){
   if (!isPlainObject(el)) return false;
@@ -198,6 +202,8 @@ function sanitizeElement(el){
     out.h = num(el.h, 1, 1e5, 100);
     out.baseW = num(el.baseW, 1, 1e4, 100);
     out.baseH = num(el.baseH, 1, 1e4, 100);
+  } else if (el.tool === 'pdf'){
+    if (!window.NegarPDF || !window.NegarPDF.sanitize(el, out, num, RE_ID)) return null;
   } else if (el.tool === 'text'){
     out.text = (typeof el.text === 'string' ? el.text : '').slice(0, MAX_TEXT_LEN);
     out.fontSize = num(el.fontSize, 8, 200, 20);
@@ -320,6 +326,10 @@ function loadFromStorage(){
       }
     }
     state.elements = els;
+    // PDF bytes live in IndexedDB; restore their document handles asynchronously.
+    if (window.NegarPDF) window.NegarPDF.restoreAll().catch(function(e){
+      logger.warn('PDF restore failed', e);
+    });
     try {
       var vp = JSON.parse(localStorage.getItem(VIEWPORT_KEY) || 'null');
       if (vp && typeof vp.x === 'number' && typeof vp.y === 'number' && typeof vp.z === 'number'){
@@ -446,7 +456,9 @@ function drawElement(el){
       ctx.globalCompositeOperation = 'multiply';
     }
 
-    if (el.tool === 'image'){
+    if (el.tool === 'pdf'){
+      if (window.NegarPDF) window.NegarPDF.drawElement(el);
+    } else if (el.tool === 'image'){
       drawImageElement(el);
     } else if (el.tool === 'stencil'){
       drawStencilElement(el);
@@ -745,6 +757,9 @@ function drawText(el){
 // BOUNDS & HIT TEST
 // ═════════════════════════════════════════════════════════
 function elementBounds(el){
+  if (el.tool === 'pdf'){
+    return { x: el.x, y: el.y, w: el.width, h: el.height };
+  }
   if (el.tool === 'image'){
     return { x: el.x, y: el.y, w: el.width, h: el.height };
   }
@@ -881,7 +896,9 @@ function hitHandle(clientX, clientY){
 }
 
 function scaleElement(el, orig, ax, ay, sfx, sfy){
-  if (orig.tool === 'image'){
+  if (orig.tool === 'pdf'){
+    if (window.NegarPDF) window.NegarPDF.scale(el, orig, ax, ay, sfx, sfy);
+  } else if (orig.tool === 'image'){
     el.x = ax + (orig.x - ax) * sfx;
     el.y = ay + (orig.y - ay) * sfy;
     el.width = orig.width * Math.abs(sfx);
@@ -1072,12 +1089,40 @@ function showPdfLoading(show, text){
 
 function handleFile(file) {
   return new Promise(function(resolve){
-    if (file.type.indexOf('image/') === 0){
+    if (!file || typeof file.size !== 'number') { resolve(); return; }
+    var imageTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp'];
+    if (imageTypes.indexOf(file.type) !== -1){
+      if (file.size > MAX_IMAGE_FILE_BYTES){
+        toast('حجم تصویر نباید بیشتر از ۸ مگابایت باشد', true);
+        resolve();
+        return;
+      }
       handleImageFile(file, 0).then(resolve);
-    } else if (file.type === 'application/pdf'){
-      handlePDFFile(file, 0).then(resolve);
+    } else if (file.type === 'application/pdf' || /\\.pdf$/i.test(file.name || '')){
+      if (file.size > MAX_PDF_FILE_BYTES){
+        toast('حجم فایل PDF نباید بیشتر از ۲۵ مگابایت باشد', true);
+        resolve();
+        return;
+      }
+      if (!window.NegarPDF){
+        toast('ماژول PDF بارگذاری نشده است', true);
+        resolve();
+        return;
+      }
+      window.NegarPDF.importPdf(file).then(function(newElements){
+        if (Array.isArray(newElements) && newElements.length){
+          for (var p = 0; p < newElements.length; p++) state.elements.push(newElements[p]);
+          scheduleRender();
+          scheduleRenderLayers();
+        }
+        resolve();
+      }).catch(function(err){
+        logger.error('PDF import failed', err);
+        toast('خطا در بارگذاری PDF', true);
+        resolve();
+      });
     } else {
-      toast('فرمت پشتیبانی نمی‌شود: ' + file.type, true);
+      toast('فرمت پشتیبانی نمی‌شود: ' + (file.type || 'ناشناخته'), true);
       resolve();
     }
   });
@@ -1089,6 +1134,11 @@ function handleImageFile(file, offsetY){
     reader.onload = function(ev){
       var img = new Image();
       img.onload = function(){
+        if (!img.width || !img.height || img.width * img.height > 24000000){
+          toast('ابعاد تصویر بیش از حد مجاز است', true);
+          resolve();
+          return;
+        }
         addImageElement(ev.target.result, img.width, img.height, offsetY);
         resolve();
       };
@@ -1097,63 +1147,6 @@ function handleImageFile(file, offsetY){
     };
     reader.onerror = function(){ toast('خطا در خواندن فایل', true); resolve(); };
     reader.readAsDataURL(file);
-  });
-}
-
-var PDF_MAX_PAGES = 30;
-
-function handlePDFFile(file, offsetY){
-  return new Promise(function(resolve){
-    if (typeof pdfjsLib === 'undefined'){
-      toast('PDF.js لود نشد — اتصال اینترنت را چک کنید', true);
-      resolve();
-      return;
-    }
-    showPdfLoading(true, 'در حال خواندن PDF...');
-
-    file.arrayBuffer().then(function(buffer){
-      return pdfjsLib.getDocument({ data: buffer, isEvalSupported: false }).promise;
-    }).then(function(pdf){
-      var totalPages = pdf.numPages;
-      if (totalPages > PDF_MAX_PAGES){
-        toast('PDF حداکثر ' + PDF_MAX_PAGES + ' صفحه پشتیبانی می‌شود (این فایل ' + totalPages + ' صفحه دارد)', true);
-        showPdfLoading(false);
-        resolve();
-        return;
-      }
-      toast('PDF بارگذاری شد — ' + totalPages + ' صفحه');
-
-      var pagePromises = [];
-      for (var i = 1; i <= totalPages; i++){
-        pagePromises.push(renderPdfPage(pdf, i, offsetY + (i - 1) * 20, totalPages));
-      }
-      return Promise.all(pagePromises);
-    }).then(function(){
-      showPdfLoading(false);
-      resolve();
-    }).catch(function(err){
-      logger.error('PDF error', err);
-      showPdfLoading(false);
-      toast('خطا در پردازش PDF', true);
-      resolve();
-    });
-  });
-}
-
-function renderPdfPage(pdf, pageNum, offsetY, totalPages){
-  return pdf.getPage(pageNum).then(function(page){
-    showPdfLoading(true, 'صفحه ' + pageNum + ' از ' + totalPages);
-    var viewport = page.getViewport({ scale: 2 });
-    var cvs = document.createElement('canvas');
-    cvs.width = viewport.width;
-    cvs.height = viewport.height;
-    var c = cvs.getContext('2d');
-    return page.render({ canvasContext: c, viewport: viewport }).promise.then(function(){
-      var dataURL;
-      try { dataURL = cvs.toDataURL('image/png'); }
-      catch(e){ logger.warn('PDF toDataURL failed'); return; }
-      addImageElement(dataURL, viewport.width, viewport.height, offsetY);
-    });
   });
 }
 
@@ -1254,14 +1247,31 @@ function buildMenu(items){
 
     var el = document.createElement('div');
     el.className = 'ctx-item' + (item.disabled ? ' disabled' : '') + (item.danger ? ' danger' : '');
-    var iconHtml = item.icon ? '<span class="ctx-icon">' + (ICONS[item.icon] || '') + '</span>' : '<span class="ctx-icon"></span>';
-    var checkHtml = item.checked !== undefined
-      ? '<span class="ctx-check">' + (item.checked ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : '') + '</span>'
-      : '';
-    var shortcutHtml = item.shortcut
-      ? '<span class="ctx-shortcut">' + item.shortcut + '</span>'
-      : '';
-    el.innerHTML = iconHtml + '<span class="ctx-label">' + item.label + '</span>' + shortcutHtml + checkHtml;
+    var icon = document.createElement('span');
+    icon.className = 'ctx-icon';
+    // Icon markup is selected only from the fixed, source-controlled ICONS map.
+    if (item.icon && ICONS[item.icon]) icon.innerHTML = ICONS[item.icon];
+    el.appendChild(icon);
+
+    var label = document.createElement('span');
+    label.className = 'ctx-label';
+    label.textContent = String(item.label == null ? '' : item.label);
+    el.appendChild(label);
+
+    if (item.shortcut){
+      var shortcut = document.createElement('span');
+      shortcut.className = 'ctx-shortcut';
+      shortcut.textContent = String(item.shortcut);
+      el.appendChild(shortcut);
+    }
+    if (item.checked !== undefined){
+      var check = document.createElement('span');
+      check.className = 'ctx-check';
+      if (item.checked){
+        check.innerHTML = '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
+      }
+      el.appendChild(check);
+    }
 
     if (!item.disabled && item.action){
       el.addEventListener('click', function(ev){
@@ -1456,6 +1466,7 @@ function deleteSelection(){
   state.elements = newEls;
   state.selected = {};
   pushHistory();
+  if (window.NegarPDF) window.NegarPDF.cleanup(false);
   scheduleRender();
   scheduleRenderLayers();
   toast('حذف شد');
@@ -1587,7 +1598,7 @@ function toggleFullscreen(){
 function toggleTheme(){
   document.body.classList.toggle('dark');
   var isDark = document.body.classList.contains('dark');
-  localStorage.setItem('theme', isDark ? 'dark' : 'light');
+  try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch(e){ logger.warn('Theme preference could not be saved'); }
   toast(isDark ? 'حالت تاریک' : 'حالت روشن');
 }
 
@@ -2015,7 +2026,7 @@ function onMove(e){
         var el = state.elements[i];
         var orig = state.dragging.snap[el.id];
         if (!orig) continue;
-        if (orig.tool === 'image' || orig.tool === 'stencil'){
+        if (orig.tool === 'image' || orig.tool === 'stencil' || orig.tool === 'pdf'){
           el.x = orig.x + ddx;
           el.y = orig.y + ddy;
         } else if (orig.points){
@@ -2550,6 +2561,8 @@ function ensureImagesLoaded(){
 function exportPNG(){
   if (state.elements.length === 0){ toast('بوم خالی است'); return; }
   ensureImagesLoaded().then(function(){
+    return window.NegarPDF ? window.NegarPDF.exportAll(2) : Promise.resolve();
+  }).then(function(){
     var result = renderContentToCanvas(2);
     if (!result){ toast('محتوایی برای خروجی نیست'); return; }
     var dataURL;
@@ -2658,7 +2671,13 @@ function elementToSVG(el){
 
 function exportSVG(){
   if (state.elements.length === 0){ toast('بوم خالی است'); return; }
+  if (window.NegarPDF && window.NegarPDF.hasAny()){
+    toast('خروجی SVG از صفحات PDF پشتیبانی نمی‌کند؛ برای حفظ صفحات از PNG یا فایل .negar استفاده کنید.', true);
+    return;
+  }
   ensureImagesLoaded().then(function(){
+    return window.NegarPDF ? window.NegarPDF.exportAll(2) : Promise.resolve();
+  }).then(function(){
     var bounds = getContentBounds(40);
     if (!bounds) return;
     var bgColor = document.body.classList.contains('dark') ? '#0F0F12' : '#FFFFFF';
@@ -2693,6 +2712,8 @@ function exportToPDF(){
 
   var doExport = function(){
     ensureImagesLoaded().then(function(){
+      return window.NegarPDF ? window.NegarPDF.exportAll(2) : Promise.resolve();
+    }).then(function(){
       var result = renderContentToCanvas(2);
       if (!result){ toast('محتوایی برای خروجی نیست'); return; }
 
@@ -2836,7 +2857,7 @@ function updateHist(){
 }
 
 function moveElementBy(el, dx, dy){
-  if (el.tool === 'image' || el.tool === 'stencil'){
+  if (el.tool === 'image' || el.tool === 'stencil' || el.tool === 'pdf'){
     el.x += dx; el.y += dy;
   } else if (el.points){
     for (var i = 0; i < el.points.length; i++){
@@ -3048,6 +3069,10 @@ function copyToClipboard(text){
 }
 
 function shareViaURL(){
+  if (window.NegarPDF && window.NegarPDF.hasAny()){
+    toast('PDF در لینک اشتراک‌گذاری جا نمی‌شود؛ از فایل .negar استفاده کنید.', true);
+    return;
+  }
   if (!window.LZString){ toast('LZ-String لود نشد', true); return; }
   if (state.elements.length === 0){ toast('بوم خالی است'); return; }
   try {
@@ -3122,7 +3147,23 @@ function loadFromURLHash(){
 
 function exportNegarFile(){
   if (state.elements.length === 0){ toast('بوم خالی است'); return; }
-  var data = { version: APP_VERSION, app: 'negar', savedAt: Date.now(), elements: state.elements };
+  var data = {
+    version: APP_VERSION,
+    app: 'negar',
+    savedAt: Date.now(),
+    elements: state.elements,
+    pdfBlobs: window.NegarPDF ? window.NegarPDF.exportBlobs() : {}
+  };
+  var pdfIds = Object.keys(data.pdfBlobs || {});
+  if (pdfIds.length){
+    var approxBytes = 0;
+    pdfIds.forEach(function(id){
+      approxBytes += Math.floor((data.pdfBlobs[id].base64 || '').length * 3 / 4);
+    });
+    if (approxBytes > 4 * 1024 * 1024 &&
+        !confirm('فایل .negar شامل PDF و حدود ' + (approxBytes / 1024 / 1024).toFixed(1) +
+          ' مگابایت داده است. ادامه می‌دهید؟')) return;
+  }
   var blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   var a = document.createElement('a');
   a.download = 'negar-' + Date.now() + '.negar';
@@ -3135,7 +3176,7 @@ function exportNegarFile(){
 // ═════════════════════════════════════════════════════════
 // IMPORT
 // ═════════════════════════════════════════════════════════
-function importNegarData(text){
+async function importNegarData(text){
   try {
     if (typeof text !== 'string' || text.length > 100 * 1024 * 1024){
       toast('فایل بیش از حد بزرگ است', true);
@@ -3147,6 +3188,9 @@ function importNegarData(text){
     if (els.length > MAX_IMPORT_ELEMENTS){
       toast('تعداد المان‌ها بیش از حد مجاز است (حداکثر ' + MAX_IMPORT_ELEMENTS + ')', true);
       return;
+    }
+    if (data && data.pdfBlobs && window.NegarPDF){
+      await window.NegarPDF.importBlobs(data.pdfBlobs);
     }
     var valid = sanitizeElementsList(els);
     if (valid.length === 0){
@@ -3175,6 +3219,9 @@ function importNegarData(text){
     }
     state.elements = state.elements.concat(valid);
     state.selected = {};
+    if (window.NegarPDF) window.NegarPDF.restoreAll().catch(function(e){
+      logger.warn('PDF restore after import failed', e);
+    });
     pushHistory();
     scheduleRender();
     scheduleRenderLayers();
@@ -4162,6 +4209,8 @@ for (var i = 0; i < toolBtns.length; i++){
     btn.addEventListener('click', function(){
       state.tool = btn.getAttribute('data-tool');
       document.body.dataset.tool = state.tool;
+var brandLogo = document.querySelector('.brand-badge__mark');
+if (brandLogo) brandLogo.addEventListener('error', function(){ brandLogo.hidden = true; });
       state.hoveredId = null;
       if (state.tool !== 'select') state.selected = {};
       if (textOverlay) commitText();
@@ -4393,7 +4442,7 @@ var pressureToggle = document.getElementById('pressure-toggle');
 pressureToggle.checked = state.usePressure;
 pressureToggle.addEventListener('change', function(){
   state.usePressure = this.checked;
-  localStorage.setItem('negar-pressure', JSON.stringify(state.usePressure));
+  try { localStorage.setItem('negar-pressure', JSON.stringify(state.usePressure)); } catch(e){ logger.warn('Pressure preference could not be saved'); }
   toast(state.usePressure ? 'حساسیت فشار فعال' : 'حساسیت فشار غیرفعال');
 });
 
@@ -4505,6 +4554,7 @@ document.getElementById('clear').addEventListener('click', function(){
   state.elements = [];
   state.selected = {};
   imageCache = {};
+  if (window.NegarPDF) window.NegarPDF.cleanup(true);
   pushHistoryImmediate();
   scheduleRender();
   scheduleRenderLayers();
@@ -4908,13 +4958,30 @@ document.addEventListener('keyup', function(e){
 });
 
 // THEME
-if (localStorage.getItem('theme') === 'dark'){
-  document.body.classList.add('dark');
-}
+try {
+  if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark');
+} catch(e){ logger.warn('Theme preference could not be read'); }
 
 // ═════════════════════════════════════════════════════════
 // INIT
 // ═════════════════════════════════════════════════════════
+if (window.NegarPDF){
+  window.NegarPDF.init({
+    getState: function(){ return state; },
+    getCtx: function(){ return ctx; },
+    getDpr: function(){ return dpr; },
+    getViewport: function(){ return state.viewport; },
+    getColor: function(){ return state.color; },
+    scheduleRender: scheduleRender,
+    toast: toast,
+    logger: logger,
+    uid: uid,
+    num: num,
+    RE_ID: RE_ID,
+    pushHistory: pushHistory,
+    saveToStorage: saveToStorage
+  });
+}
 resize();
 
 var loadedFromURL = loadFromURLHash();

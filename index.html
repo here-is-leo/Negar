@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Content-Security-Policy" content="
   default-src 'none';
-  script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com blob:;
+  script-src 'self' https://cdnjs.cloudflare.com blob:;
+  script-src-attr 'none';
   style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
   font-src 'self' https://fonts.gstatic.com data:;
   img-src 'self' data: blob:;
@@ -28,7 +29,7 @@
 <body data-tool="pen">
 
 <div id="stage">
-  <canvas id="canvas"></canvas>
+  <canvas id="canvas" role="img" aria-label="بوم ترسیم نگار"></canvas>
 </div>
 
 <input type="file" id="file-input" accept="image/*,application/pdf" multiple style="display:none">
@@ -72,7 +73,7 @@
 </header>
 
 <a class="brand-badge" href="https://github.com/here-is-leo" target="_blank" rel="noopener" title="Negar — by here-is-leo">
-  <img src="assets/negar-logo.svg" alt="نگار" class="brand-badge__mark" onerror="this.style.display='none'">
+  <img src="assets/negar-logo.svg" alt="نگار" class="brand-badge__mark">
   <span class="brand-badge__info">
     <span class="brand-badge__name">نگار</span>
     <span class="brand-badge__author">
@@ -139,14 +140,14 @@
   <section>
     <h4>رنگ خط</h4>
     <div class="colors" id="colors">
-      <button data-c="#18181B" style="--c:#18181B" class="active"></button>
-      <button data-c="#EF4444" style="--c:#EF4444"></button>
-      <button data-c="#10B981" style="--c:#10B981"></button>
-      <button data-c="#3B82F6" style="--c:#3B82F6"></button>
-      <button data-c="#F59E0B" style="--c:#F59E0B"></button>
-      <button data-c="#8B5CF6" style="--c:#8B5CF6"></button>
-      <button data-c="#EC4899" style="--c:#EC4899"></button>
-      <button data-c="#FFFFFF" style="--c:#FFFFFF"></button>
+      <button data-c="#18181B" style="--c:#18181B" class="active" aria-label="رنگ مشکی"></button>
+      <button data-c="#EF4444" style="--c:#EF4444" aria-label="رنگ قرمز"></button>
+      <button data-c="#10B981" style="--c:#10B981" aria-label="رنگ سبز"></button>
+      <button data-c="#3B82F6" style="--c:#3B82F6" aria-label="رنگ آبی"></button>
+      <button data-c="#F59E0B" style="--c:#F59E0B" aria-label="رنگ نارنجی"></button>
+      <button data-c="#8B5CF6" style="--c:#8B5CF6" aria-label="رنگ بنفش"></button>
+      <button data-c="#EC4899" style="--c:#EC4899" aria-label="رنگ صورتی"></button>
+      <button data-c="#FFFFFF" style="--c:#FFFFFF" aria-label="رنگ سفید"></button>
     </div>
   </section>
   <section id="recent-section" style="display:none">
@@ -163,23 +164,23 @@
   <section>
     <h4>رنگ پر (اشکال)</h4>
     <div class="colors" id="fills">
-      <button data-f="none" class="none active"></button>
-      <button data-f="#FFC9C9" style="--c:#FFC9C9"></button>
-      <button data-f="#B2F2BB" style="--c:#B2F2BB"></button>
-      <button data-f="#A5D8FF" style="--c:#A5D8FF"></button>
-      <button data-f="#FFEC99" style="--c:#FFEC99"></button>
-      <button data-f="#EEBEFA" style="--c:#EEBEFA"></button>
-      <button data-f="#FFD8A8" style="--c:#FFD8A8"></button>
-      <button data-f="#99E9F2" style="--c:#99E9F2"></button>
+      <button data-f="none" class="none active" aria-label="بدون رنگ زمینه"></button>
+      <button data-f="#FFC9C9" style="--c:#FFC9C9" aria-label="زمینه صورتی روشن"></button>
+      <button data-f="#B2F2BB" style="--c:#B2F2BB" aria-label="زمینه سبز روشن"></button>
+      <button data-f="#A5D8FF" style="--c:#A5D8FF" aria-label="زمینه آبی روشن"></button>
+      <button data-f="#FFEC99" style="--c:#FFEC99" aria-label="زمینه زرد روشن"></button>
+      <button data-f="#EEBEFA" style="--c:#EEBEFA" aria-label="زمینه بنفش روشن"></button>
+      <button data-f="#FFD8A8" style="--c:#FFD8A8" aria-label="زمینه نارنجی روشن"></button>
+      <button data-f="#99E9F2" style="--c:#99E9F2" aria-label="زمینه فیروزه‌ای روشن"></button>
     </div>
   </section>
   <section>
     <h4>ضخامت</h4>
     <div class="widths" id="widths">
-      <button data-w="2"><i style="height:2px"></i></button>
-      <button data-w="4" class="active"><i style="height:4px"></i></button>
-      <button data-w="8"><i style="height:8px"></i></button>
-      <button data-w="16"><i style="height:16px"></i></button>
+      <button data-w="2" aria-label="ضخامت نازک"><i style="height:2px"></i></button>
+      <button data-w="4" aria-label="ضخامت متوسط" class="active"><i style="height:4px"></i></button>
+      <button data-w="8" aria-label="ضخامت ضخیم"><i style="height:8px"></i></button>
+      <button data-w="16" aria-label="ضخامت بسیار ضخیم"><i style="height:16px"></i></button>
     </div>
   </section>
   <section>
@@ -471,7 +472,7 @@
 </div>
 
 <div id="toasts"></div>
-
+<script src="assets/js/pdf-lazy.js"></script>
 <script src="assets/js/app.js"></script>
 </body>
 </html>
