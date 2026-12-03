@@ -1098,7 +1098,7 @@ function handleFile(file) {
         return;
       }
       handleImageFile(file, 0).then(resolve);
-    } else if (file.type === 'application/pdf' || /\\.pdf$/i.test(file.name || '')){
+    } else if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '')){
       if (file.size > MAX_PDF_FILE_BYTES){
         toast('حجم فایل PDF نباید بیشتر از ۲۵ مگابایت باشد', true);
         resolve();
@@ -1112,6 +1112,7 @@ function handleFile(file) {
       window.NegarPDF.importPdf(file).then(function(newElements){
         if (Array.isArray(newElements) && newElements.length){
           for (var p = 0; p < newElements.length; p++) state.elements.push(newElements[p]);
+          pushHistoryImmediate();
           scheduleRender();
           scheduleRenderLayers();
         }
@@ -1181,6 +1182,7 @@ function addImageElement(src, width, height, offsetY){
   var img = new Image();
   img.src = src;
   imageCache[id] = img;
+  pushHistoryImmediate();
   img.onload = function(){ scheduleRender(); };
 }
 
@@ -1382,11 +1384,13 @@ function pasteFromClipboard(){
     copy.id = uid();
     copy.locked = false;
     delete copy.groupId;
-    if (copy.tool === 'image'){
+    if (copy.tool === 'image' || copy.tool === 'pdf'){
       copy.x += 20; copy.y += 20;
-      var img = new Image();
-      img.src = copy.src;
-      imageCache[copy.id] = img;
+      if (copy.tool === 'image'){
+        var img = new Image();
+        img.src = copy.src;
+        imageCache[copy.id] = img;
+      }
     } else if (copy.tool === 'stencil'){
       copy.x += 20; copy.y += 20;
     } else if (copy.points){
@@ -1425,11 +1429,13 @@ function duplicateSelection(){
     delete copy._img;
     copy.id = uid();
     delete copy.groupId;
-    if (copy.tool === 'image'){
+    if (copy.tool === 'image' || copy.tool === 'pdf'){
       copy.x += 20; copy.y += 20;
-      var img = new Image();
-      img.src = copy.src;
-      imageCache[copy.id] = img;
+      if (copy.tool === 'image'){
+        var img = new Image();
+        img.src = copy.src;
+        imageCache[copy.id] = img;
+      }
     } else if (copy.tool === 'stencil'){
       copy.x += 20; copy.y += 20;
     } else if (copy.points){
@@ -1606,7 +1612,7 @@ function showInfo(){
   var count = state.elements.length;
   var sel = selectedIds().length;
   var imgCount = 0;
-  for (var i = 0; i < state.elements.length; i++) if (state.elements[i].tool === 'image') imgCount++;
+  for (var i = 0; i < state.elements.length; i++) if (state.elements[i].tool === 'image' || state.elements[i].tool === 'pdf') imgCount++;
   var msg = count + ' المان' + (imgCount ? ' (' + imgCount + ' تصویر/PDF)' : '') + (sel ? ' — ' + sel + ' انتخاب' : '');
   toast(msg);
 }
@@ -2510,6 +2516,9 @@ function renderContentToCanvas(scale, bgColor){
   var savedVz = state.viewport.z;
 
   try {
+    if (window.NegarPDF && typeof window.NegarPDF.setExportScale === 'function'){
+      window.NegarPDF.setExportScale(scale);
+    }
     ctx = c;
     state.viewport.x = 0;
     state.viewport.y = 0;
@@ -2524,6 +2533,9 @@ function renderContentToCanvas(scale, bgColor){
       if (!state.elements[j].isBackground) drawElement(state.elements[j]);
     }
   } finally {
+    if (window.NegarPDF && typeof window.NegarPDF.clearExportScale === 'function'){
+      window.NegarPDF.clearExportScale();
+    }
     ctx = savedCtx;
     state.viewport.x = savedVx;
     state.viewport.y = savedVy;
@@ -2882,7 +2894,8 @@ function layerName(el){
     case 'rect': return 'مستطیل';
     case 'ellipse': return 'دایره';
     case 'text': return (el.text || 'متن').slice(0, 24);
-    case 'image': return 'تصویر / PDF';
+    case 'image': return 'تصویر';
+    case 'pdf': return 'PDF — ص ' + (el.pageNum || '?');
     case 'stencil': return 'شکل';
   }
   return 'آیتم';
@@ -2890,7 +2903,7 @@ function layerName(el){
 function layerIcon(el){
   var icons = {
     pen: '✎', highlighter: '✏', line: '╱', arrow: '➔',
-    rect: '▭', ellipse: '◯', text: 'T', image: '🖼', stencil: '◆'
+    rect: '▭', ellipse: '◯', text: 'T', image: '🖼', stencil: '◆', pdf: '📄'
   };
   return icons[el.tool] || '●';
 }
