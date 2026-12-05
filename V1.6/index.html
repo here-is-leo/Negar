@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="
+  default-src 'none';
+  script-src 'self' https://cdnjs.cloudflare.com blob:;
+  script-src-attr 'none';
+  style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+  font-src 'self' https://fonts.gstatic.com data:;
+  img-src 'self' data: blob:;
+  connect-src 'self' https://cdnjs.cloudflare.com https://0.peerjs.com wss://0.peerjs.com https://*.peerjs.com wss://*.peerjs.com;
+  worker-src blob: https://cdnjs.cloudflare.com;
+  object-src 'none';
+  base-uri 'none';
+  form-action 'none'">
+<title>Negar</title>
+<link rel="icon" type="image/png" href="assets/negar-logo.svg">
+<link rel="apple-touch-icon" href="assets/negar-logo.svg">
+<meta name="theme-color" content="#12372D">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.2/peerjs.min.js"></script>
+<link rel="stylesheet" href="assets/css/negar.css">
+</head>
+<body data-tool="pen">
+
+<div id="stage">
+  <canvas id="canvas" role="img" aria-label="بوم ترسیم نگار"></canvas>
+</div>
+
+<input type="file" id="file-input" accept="image/*,application/pdf" multiple style="display:none">
+<input type="file" id="negar-input" accept=".negar,.json,application/json" style="display:none">
+
+<header class="topbar">
+  <button class="icon-btn" id="undo" title="واگرد (Ctrl+Z)" aria-label="واگرد">
+    <svg viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 00-9-9 9 9 0 00-6.7 3L3 13"/></svg>
+  </button>
+  <button class="icon-btn" id="redo" title="ازنو (Ctrl+Shift+Z)" aria-label="ازنو">
+    <svg viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 019-9 9 9 0 016.7 3L21 13"/></svg>
+  </button>
+  <div class="title">
+    <span class="save-dot" id="save-dot"></span>
+    <span>ذخیره خودکار</span>
+  </div>
+  <button class="icon-btn" id="upload-btn" title="آپلود PDF / تصویر" aria-label="آپلود">
+    <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+  </button>
+  <button class="icon-btn" id="export-pdf" title="ذخیره PDF" aria-label="ذخیره PDF">
+    <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>
+  </button>
+  <button class="icon-btn" id="export-svg" title="ذخیره SVG" aria-label="ذخیره SVG">
+    <svg viewBox="0 0 24 24"><path d="M12 2L2 7v10l10 5 10-5V7z"/><path d="M2 7l10 5 10-5"/><path d="M12 12v10"/></svg>
+  </button>
+  <button class="icon-btn" id="share-btn" title="اشتراک‌گذاری" aria-label="اشتراک‌گذاری">
+    <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>
+  </button>
+  <button class="icon-btn" id="collab-btn" title="همکاری زنده" aria-label="همکاری زنده">
+    <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+  </button>
+  <button class="icon-btn" id="help-btn" title="راهنما (?)" aria-label="راهنما">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 015.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+  </button>
+  <button class="icon-btn" id="theme" title="تم" aria-label="تغییر تم">
+    <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+  </button>
+  <button class="icon-btn" id="export" title="ذخیره PNG" aria-label="ذخیره PNG">
+    <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+  </button>
+</header>
+
+<a class="brand-badge" href="https://github.com/here-is-leo" target="_blank" rel="noopener" title="Negar — by here-is-leo">
+  <img src="assets/negar-logo.svg" alt="نگار" class="brand-badge__mark">
+  <span class="brand-badge__info">
+    <span class="brand-badge__name">نگار</span>
+    <span class="brand-badge__author">
+      <svg viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+      <span>here-is-leo</span>
+    </span>
+  </span>
+</a>
+
+<aside class="toolbar">
+  <button class="tool" data-tool="select" title="انتخاب (V)" aria-label="انتخاب">
+    <svg viewBox="0 0 24 24"><path d="M4 3l7 17 2.5-7.5L21 10 4 3z"/></svg>
+  </button>
+  <button class="tool" data-tool="hand" title="جابجایی (H)" aria-label="جابجایی">
+    <svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 10-4 0v5"/><path d="M14 10V4a2 2 0 10-4 0v6"/><path d="M10 10.5V6a2 2 0 10-4 0v8"/><path d="M18 8a2 2 0 114 0v6a8 8 0 01-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 012.8-2.8L7 15"/></svg>
+  </button>
+  <div class="divider"></div>
+  <button class="tool active" data-tool="pen" title="قلم (P)" aria-label="قلم">
+    <svg viewBox="0 0 24 24"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><circle cx="11" cy="11" r="2"/></svg>
+  </button>
+  <button class="tool" data-tool="highlighter" title="هایلایت (M)" aria-label="هایلایت">
+    <svg viewBox="0 0 24 24"><path d="M9 11l-6 6v3h3l6-6"/><path d="M22 12l-4.6 4.6a2 2 0 01-2.8 0l-5.2-5.2a2 2 0 010-2.8L14 4l8 8z"/></svg>
+  </button>
+  <button class="tool" data-tool="eraser" title="پاک‌کن (E)" aria-label="پاک‌کن">
+    <svg viewBox="0 0 24 24"><path d="M20 20H7L3 16a2 2 0 010-2.8l9.2-9.2a2 2 0 012.8 0l6 6a2 2 0 010 2.8L14 20"/><path d="M18 13l-7-7"/></svg>
+  </button>
+  <button class="tool" data-tool="text" title="متن (T)" aria-label="متن">
+    <svg viewBox="0 0 24 24"><path d="M4 6V4h16v2"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
+  </button>
+  <div class="divider"></div>
+  <button class="tool" data-tool="line" title="خط (L)" aria-label="خط">
+    <svg viewBox="0 0 24 24"><path d="M5 19L19 5"/></svg>
+  </button>
+  <button class="tool" data-tool="arrow" title="فلش (A)" aria-label="فلش">
+    <svg viewBox="0 0 24 24"><path d="M5 19L19 5"/><path d="M10 5h9v9"/></svg>
+  </button>
+  <button class="tool" data-tool="rect" title="مستطیل (R)" aria-label="مستطیل">
+    <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+  </button>
+  <button class="tool" data-tool="ellipse" title="دایره (O)" aria-label="دایره">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>
+  </button>
+  <div class="divider"></div>
+  <button class="tool swatch" id="swatch" title="سبک" aria-label="سبک">
+    <span class="dot" id="swatch-dot"></span>
+  </button>
+  <div class="divider"></div>
+  <button class="tool" id="layers-toggle" title="لایه‌ها (Ctrl+L)" aria-label="لایه‌ها">
+    <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+  </button>
+  <button class="tool" id="stencil-toggle" title="کتابخانه شکل" aria-label="کتابخانه شکل">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><circle cx="17.5" cy="6.5" r="3.5"/><path d="M7 14l5 7H2z"/></svg>
+  </button>
+  <div class="divider"></div>
+  <button class="tool danger" id="clear" title="پاک کردن همه" aria-label="پاک کردن همه">
+    <svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
+  </button>
+</aside>
+
+<div class="panel" id="panel">
+  <div class="selection-indicator" id="selection-indicator">
+    ✏️ تغییرات روی آیتم‌های انتخاب‌شده اعمال می‌شود
+  </div>
+  <section>
+    <h4>رنگ خط</h4>
+    <div class="colors" id="colors">
+      <button data-c="#18181B" style="--c:#18181B" class="active" aria-label="رنگ مشکی"></button>
+      <button data-c="#EF4444" style="--c:#EF4444" aria-label="رنگ قرمز"></button>
+      <button data-c="#10B981" style="--c:#10B981" aria-label="رنگ سبز"></button>
+      <button data-c="#3B82F6" style="--c:#3B82F6" aria-label="رنگ آبی"></button>
+      <button data-c="#F59E0B" style="--c:#F59E0B" aria-label="رنگ نارنجی"></button>
+      <button data-c="#8B5CF6" style="--c:#8B5CF6" aria-label="رنگ بنفش"></button>
+      <button data-c="#EC4899" style="--c:#EC4899" aria-label="رنگ صورتی"></button>
+      <button data-c="#FFFFFF" style="--c:#FFFFFF" aria-label="رنگ سفید"></button>
+    </div>
+  </section>
+  <section id="recent-section" style="display:none">
+    <h4>رنگ‌های اخیر</h4>
+    <div class="recent-colors" id="recent-colors"></div>
+  </section>
+  <section>
+    <h4>رنگ دلخواه</h4>
+    <label class="custom-color">
+      <input type="color" id="color-input" value="#18181B">
+      <span>انتخاب رنگ...</span>
+    </label>
+  </section>
+  <section>
+    <h4>رنگ پر (اشکال)</h4>
+    <div class="colors" id="fills">
+      <button data-f="none" class="none active" aria-label="بدون رنگ زمینه"></button>
+      <button data-f="#FFC9C9" style="--c:#FFC9C9" aria-label="زمینه صورتی روشن"></button>
+      <button data-f="#B2F2BB" style="--c:#B2F2BB" aria-label="زمینه سبز روشن"></button>
+      <button data-f="#A5D8FF" style="--c:#A5D8FF" aria-label="زمینه آبی روشن"></button>
+      <button data-f="#FFEC99" style="--c:#FFEC99" aria-label="زمینه زرد روشن"></button>
+      <button data-f="#EEBEFA" style="--c:#EEBEFA" aria-label="زمینه بنفش روشن"></button>
+      <button data-f="#FFD8A8" style="--c:#FFD8A8" aria-label="زمینه نارنجی روشن"></button>
+      <button data-f="#99E9F2" style="--c:#99E9F2" aria-label="زمینه فیروزه‌ای روشن"></button>
+    </div>
+  </section>
+  <section>
+    <h4>ضخامت</h4>
+    <div class="widths" id="widths">
+      <button data-w="2" aria-label="ضخامت نازک"><i style="height:2px"></i></button>
+      <button data-w="4" aria-label="ضخامت متوسط" class="active"><i style="height:4px"></i></button>
+      <button data-w="8" aria-label="ضخامت ضخیم"><i style="height:8px"></i></button>
+      <button data-w="16" aria-label="ضخامت بسیار ضخیم"><i style="height:16px"></i></button>
+    </div>
+  </section>
+  <section>
+    <h4>شفافیت</h4>
+    <div class="opacity-wrap">
+      <input type="range" id="opacity" min="10" max="100" value="100">
+      <span class="opacity-value" id="opacity-value">100%</span>
+    </div>
+  </section>
+  <section>
+    <h4>سبک قلم</h4>
+    <div class="pen-styles" id="pen-styles">
+      <button data-style="ballpoint" class="active">خودکار</button>
+      <button data-style="brush">قلم‌مو</button>
+      <button data-style="marker">ماژیک</button>
+    </div>
+  </section>
+  <section>
+    <h4>تنظیمات قلم</h4>
+    <label class="custom-color" style="cursor:pointer">
+      <input type="checkbox" id="pressure-toggle" checked style="width:18px;height:18px;accent-color:var(--accent);cursor:pointer">
+      <span>حساسیت به فشار قلم</span>
+    </label>
+  </section>
+  <section id="text-section" style="display:none">
+    <h4>اندازه متن</h4>
+    <div class="text-sizes" id="text-sizes">
+      <button data-fs="14">کوچک</button>
+      <button data-fs="20" class="active">متوسط</button>
+      <button data-fs="28">بزرگ</button>
+      <button data-fs="40">خیلی بزرگ</button>
+    </div>
+    <div class="text-formats" id="text-formats">
+      <button data-fmt="bold" class="b">B</button>
+      <button data-fmt="italic" class="i">I</button>
+    </div>
+  </section>
+</div>
+
+<aside class="side-panel" id="layers-panel">
+  <div class="side-panel__head">
+    <h3>لایه‌ها</h3>
+    <button class="icon-btn" data-close="layers-panel" aria-label="بستن">
+      <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="side-panel__body" id="layers-list"></div>
+</aside>
+
+<aside class="side-panel" id="stencil-panel">
+  <div class="side-panel__head">
+    <h3>کتابخانه شکل</h3>
+    <button class="icon-btn" data-close="stencil-panel" aria-label="بستن">
+      <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="side-panel__body">
+    <div class="stencil-grid" id="stencil-grid"></div>
+  </div>
+</aside>
+
+<div class="zoom-badge" id="zoom-badge">
+  <button id="zoom-out" title="کوچک‌نمایی" aria-label="کوچک‌نمایی">
+    <svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
+  </button>
+  <span class="value" id="zoom-value" title="ریست">100%</span>
+  <button id="zoom-in" title="بزرگ‌نمایی" aria-label="بزرگ‌نمایی">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+  </button>
+</div>
+
+<div class="collab-badge" id="collab-badge">
+  <span class="collab-dot"></span>
+  <span class="collab-text">—</span>
+</div>
+
+<a class="signature" href="https://github.com/here-is-leo" target="_blank" rel="noopener" title="Developed by here-is-leo">
+  <span>Designed &amp; developed by</span>
+  <strong>here-is-leo</strong>
+</a>
+
+<div class="help-modal" id="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
+  <div class="help-modal__backdrop" id="help-backdrop"></div>
+  <div class="help-modal__panel">
+    <div class="help-modal__head">
+      <h2 id="help-title">راهنمای میانبرها</h2>
+      <button class="icon-btn" id="help-close" style="width:28px;height:28px" aria-label="بستن">
+        <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="help-modal__body">
+      <div class="help-section help-section--about">
+        <h4>درباره‌ی نگار</h4>
+        <p class="help-about">
+          نگار یک تخته سفید سبک و سریع برای ترسیم، تدریس، و یادداشت‌برداری است.
+          بوم و محتوای شما در مرورگر خودتان (localStorage) ذخیره می‌شود.
+          حالت «همکاری زنده» از یک سرور signaling ابری PeerJS برای برقراری ارتباط مستقیم P2P استفاده می‌کند؛
+          داده‌های بوم بین شما و همتاها به‌صورت مستقیم منتقل می‌شود و روی سرور نگار ذخیره نمی‌شود.
+          بارگذاری فونت و کتابخانه‌های جانبی از CDNهای عمومی انجام می‌شود که IP شما را می‌بینند.
+        </p>
+        <div class="help-meta">
+          <div class="help-meta__row">
+            <span class="help-meta__label">سازنده</span>
+            <a class="help-meta__link" href="https://github.com/here-is-leo" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+              <span>here-is-leo</span>
+            </a>
+          </div>
+          <div class="help-meta__row">
+            <span class="help-meta__label">مخزن پروژه</span>
+            <a class="help-meta__link" href="https://github.com/here-is-leo/negar" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l9 4.9V17L12 22l-9-5.1V6.9L12 2z"/></svg>
+              <span>Negar</span>
+            </a>
+          </div>
+          <div class="help-meta__row">
+            <span class="help-meta__label">نسخه</span>
+            <span class="help-meta__value">1.4.1</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="help-section">
+        <h4>ابزارها</h4>
+        <div class="help-row"><span>انتخاب</span><div class="help-keys"><kbd>V</kbd></div></div>
+        <div class="help-row"><span>جابجایی</span><div class="help-keys"><kbd>H</kbd></div></div>
+        <div class="help-row"><span>قلم</span><div class="help-keys"><kbd>P</kbd></div></div>
+        <div class="help-row"><span>هایلایت</span><div class="help-keys"><kbd>M</kbd></div></div>
+        <div class="help-row"><span>پاک‌کن</span><div class="help-keys"><kbd>E</kbd></div></div>
+        <div class="help-row"><span>متن</span><div class="help-keys"><kbd>T</kbd></div></div>
+        <div class="help-row"><span>خط / فلش / مستطیل / دایره</span><div class="help-keys"><kbd>L</kbd><kbd>A</kbd><kbd>R</kbd><kbd>O</kbd></div></div>
+        <div class="help-row"><span>لایه‌ها</span><div class="help-keys"><kbd>Ctrl</kbd><kbd>L</kbd></div></div>
+      </div>
+      <div class="help-section">
+        <h4>ویرایش</h4>
+        <div class="help-row"><span>واگرد / ازنو</span><div class="help-keys"><kbd>Ctrl</kbd><kbd>Z</kbd></div></div>
+        <div class="help-row"><span>کپی / چسباندن</span><div class="help-keys"><kbd>Ctrl</kbd><kbd>C</kbd><kbd>V</kbd></div></div>
+        <div class="help-row"><span>برش</span><div class="help-keys"><kbd>Ctrl</kbd><kbd>X</kbd></div></div>
+        <div class="help-row"><span>تکثیر</span><div class="help-keys"><kbd>Ctrl</kbd><kbd>D</kbd></div></div>
+        <div class="help-row"><span>گروه کردن</span><div class="help-keys"><kbd>Ctrl</kbd><kbd>G</kbd></div></div>
+        <div class="help-row"><span>باز کردن گروه</span><div class="help-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd></div></div>
+        <div class="help-row"><span>انتخاب همه</span><div class="help-keys"><kbd>Ctrl</kbd><kbd>A</kbd></div></div>
+        <div class="help-row"><span>حذف</span><div class="help-keys"><kbd>Delete</kbd></div></div>
+      </div>
+      <div class="help-section">
+        <h4>فایل و خروجی</h4>
+        <div class="help-row"><span>آپلود PDF/تصویر</span><div class="help-keys"><span style="font-size:11px;color:var(--text-3)">دکمه ⬆ یا Drag & Drop</span></div></div>
+        <div class="help-row"><span>ذخیره SVG</span><div class="help-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>S</kbd></div></div>
+        <div class="help-row"><span>ذخیره فایل .negar</span><div class="help-keys"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>E</kbd></div></div>
+        <div class="help-row"><span>اشتراک‌گذاری</span><div class="help-keys"><span style="font-size:11px;color:var(--text-3)">آیکون Share</span></div></div>
+      </div>
+      <div class="help-section">
+        <h4>کلیک‌های هوشمند</h4>
+        <div class="help-row"><span>راست‌کلیک</span><div class="help-keys"><span style="font-size:11px;color:var(--text-3)">منوی گزینه‌ها</span></div></div>
+        <div class="help-row"><span>دابل‌کلیک روی متن</span><div class="help-keys"><span style="font-size:11px;color:var(--text-3)">ویرایش درجا</span></div></div>
+        <div class="help-row"><span>Alt + کلیک روی شیء</span><div class="help-keys"><span style="font-size:11px;color:var(--text-3)">تکثیر سریع</span></div></div>
+        <div class="help-row"><span>راست‌کلیک کشیده</span><div class="help-keys"><span style="font-size:11px;color:var(--text-3)">پن سریع</span></div></div>
+      </div>
+      <div class="help-section">
+        <h4>ناوبری</h4>
+        <div class="help-row"><span>جابجایی بوم</span><div class="help-keys"><kbd>Space</kbd><span style="font-size:11px;color:var(--text-3)">+ کشیدن</span></div></div>
+        <div class="help-row"><span>زوم</span><div class="help-keys"><kbd>Ctrl</kbd><span style="font-size:11px;color:var(--text-3)">+ اسکرول / pinch</span></div></div>
+        <div class="help-row"><span>ریست زوم</span><div class="help-keys"><kbd>Ctrl</kbd><kbd>0</kbd></div></div>
+        <div class="help-row"><span>کنسل رسم</span><div class="help-keys"><kbd>Esc</kbd></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="help-modal" id="share-modal" role="dialog" aria-modal="true">
+  <div class="help-modal__backdrop" data-close="share-modal"></div>
+  <div class="help-modal__panel" style="width:min(500px,92vw)">
+    <div class="help-modal__head">
+      <h2>اشتراک‌گذاری بوم</h2>
+      <button class="icon-btn" data-close="share-modal" aria-label="بستن">
+        <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="help-modal__body" style="padding:22px">
+      <div class="share-grid">
+        <button class="share-tile" id="share-url">
+          <div class="share-tile__icon">
+            <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007 0l4-4a5 5 0 00-7-7l-1 1"/><path d="M14 11a5 5 0 00-7 0l-4 4a5 5 0 007 7l1-1"/></svg>
+          </div>
+          <div class="share-tile__title">لینک اشتراک</div>
+          <div class="share-tile__desc">لینک فشرده‌شده در کلیپ‌بورد</div>
+        </button>
+        <button class="share-tile" id="share-file">
+          <div class="share-tile__icon">
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          </div>
+          <div class="share-tile__title">فایل .negar</div>
+          <div class="share-tile__desc">ذخیره‌ی کل بوم در یک فایل</div>
+        </button>
+        <button class="share-tile" id="share-import">
+          <div class="share-tile__icon">
+            <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          </div>
+          <div class="share-tile__title">بارگذاری فایل</div>
+          <div class="share-tile__desc">.negar یا JSON</div>
+        </button>
+        <button class="share-tile" id="share-svg">
+          <div class="share-tile__icon">
+            <svg viewBox="0 0 24 24"><path d="M12 2L2 7v10l10 5 10-5V7z"/><path d="M2 7l10 5 10-5"/><path d="M12 12v10"/></svg>
+          </div>
+          <div class="share-tile__title">خروجی SVG</div>
+          <div class="share-tile__desc">قابل ویرایش در Figma / Illustrator</div>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="help-modal" id="collab-modal" role="dialog" aria-modal="true">
+  <div class="help-modal__backdrop" data-close="collab-modal"></div>
+  <div class="help-modal__panel" style="width:min(500px,94vw)">
+    <div class="help-modal__head">
+      <h2>همکاری زنده (P2P)</h2>
+      <button class="icon-btn" data-close="collab-modal" aria-label="بستن">
+        <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="help-modal__body" style="padding:22px">
+      <div id="collab-idle">
+        <p style="font-size:13px;color:var(--text-2);margin-bottom:16px;line-height:1.7">
+          برای کار همزمان، یکی از شما «میزبان» می‌شه و یک کد می‌گیره.
+          بقیه با وارد کردن کد به بوم وصل می‌شن.
+          <br><strong>توجه:</strong> اعضای جدید پیش‌فرض «تماشاچی» هستند؛ میزبان می‌تواند به آن‌ها اجازه کشیدن بدهد.
+        </p>
+
+        <div class="collab-name-field">
+          <label for="collab-name">نام شما</label>
+          <input type="text" id="collab-name" placeholder="مثلاً علی" maxlength="24" autocomplete="off">
+        </div>
+
+        <button class="collab-action" id="collab-host">
+          <span class="collab-action__icon">🎯</span>
+          <span style="flex:1;text-align:right">
+            <span class="collab-action__label">ساخت اتاق جدید</span>
+            <span class="collab-action__sub">به عنوان میزبان</span>
+          </span>
+        </button>
+        <div class="collab-or">یا</div>
+        <div class="collab-join">
+          <input type="text" id="collab-input" placeholder="کد اتاق را وارد کن..." />
+          <button class="icon-btn" id="collab-join-btn" title="اتصال" aria-label="اتصال">
+            <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="collab-active" style="display:none">
+        <div class="collab-reconnect" id="collab-reconnect">در حال تلاش برای اتصال مجدد...</div>
+        <div class="collab-viewer-banner" id="collab-viewer-banner">
+          👁 فقط تماشاچی هستید — اجازه کشیدن ندارید
+        </div>
+        <div class="collab-status">
+          <div class="collab-dot"></div>
+          <div style="flex:1">
+            <div style="font-size:13px;font-weight:600;color:var(--text)" id="collab-role-label">—</div>
+            <div style="font-size:11px;color:var(--text-3);direction:ltr;font-family:monospace" id="collab-code"></div>
+          </div>
+          <button class="icon-btn" id="collab-copy-code" title="کپی کد" aria-label="کپی کد">
+            <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+          </button>
+        </div>
+
+        <div class="collab-members-head">
+          <span>اعضای اتاق</span>
+          <span id="collab-member-count">1</span>
+        </div>
+        <div class="collab-members" id="collab-members"></div>
+
+        <button class="collab-leave" id="collab-leave" style="margin-top:16px">قطع اتصال</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="pdf-loading" id="pdf-loading">
+  <div class="pdf-loading__spinner"></div>
+  <span id="pdf-loading-text">در حال پردازش...</span>
+</div>
+
+<div class="hint" id="hint">
+  <h2>شروع کن</h2>
+  <p>بکش، تایپ کن، یا <strong>PDF / عکس</strong> رو بکش داخل</p>
+  <p style="margin-top:8px;font-size:12px;opacity:.8">راست‌کلیک = منوی گزینه‌ها • Esc = کنسل رسم</p>
+</div>
+
+<div id="toasts"></div>
+<script src="assets/js/pdf-lazy.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
