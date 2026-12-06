@@ -794,12 +794,12 @@ body.dark .collab-reconnect{color:#FCD34D}
 
 
 /* ═════════════════════════════════════════════════════════
-   Math & Geometry shapes — compact panel (v3)
+   Unified shape panel (math + symbols)
    ═════════════════════════════════════════════════════════ */
-.math-side{
+.shape-panel{
   position:fixed;top:50%;right:64px;
   transform:translateY(-50%) translateX(8px);
-  width:252px;max-width:calc(100vw - 80px);max-height:70vh;
+  width:280px;max-width:calc(100vw - 80px);max-height:75vh;
   display:flex;flex-direction:column;
   background:var(--surface);border:1px solid var(--border);
   border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.14);
@@ -807,40 +807,53 @@ body.dark .collab-reconnect{color:#FCD34D}
   transition:opacity .2s var(--ease),transform .25s var(--spring);
   overflow:hidden;
 }
-.math-side.open{opacity:1;pointer-events:auto;transform:translateY(-50%) translateX(0)}
+.shape-panel.open{opacity:1;pointer-events:auto;transform:translateY(-50%) translateX(0)}
 
-.math-side__head{
+body.drawing-math .shape-panel{opacity:.4;transition:opacity .15s}
+
+.shape-panel__head{
   display:flex;align-items:center;justify-content:space-between;
-  padding:8px 10px;border-bottom:1px solid var(--border);flex-shrink:0;
+  padding:10px 12px;border-bottom:1px solid var(--border);flex-shrink:0;
 }
-.math-side__head h3{font-size:11.5px;font-weight:600;color:var(--text)}
-.math-side__close{
+.shape-panel__head h3{font-size:12px;font-weight:600}
+.shape-panel__close{
   width:22px;height:22px;display:grid;place-items:center;border-radius:5px;
   color:var(--text-3);transition:background .12s,color .12s;
 }
-.math-side__close:hover{background:var(--surface-2);color:var(--text)}
-.math-side__close svg{width:12px;height:12px}
+.shape-panel__close:hover{background:var(--surface-2);color:var(--text)}
+.shape-panel__close svg{width:12px;height:12px}
 
-.math-side__body{
-  flex:1;overflow-y:auto;padding:8px;
-  display:flex;flex-direction:column;gap:8px;
+.shape-tabs{
+  display:flex;padding:4px 6px;gap:3px;
+  border-bottom:1px solid var(--border);flex-shrink:0;
 }
-.math-side__body::-webkit-scrollbar{width:6px}
-.math-side__body::-webkit-scrollbar-thumb{background:var(--border-2);border-radius:3px}
-.math-side__body::-webkit-scrollbar-track{background:transparent}
-
-.math-section{padding:0}
-.math-section + .math-section{border-top:1px solid var(--border);padding-top:8px}
-.math-section h4{
-  font-size:9.5px;font-weight:700;text-transform:uppercase;
-  letter-spacing:.06em;color:var(--text-3);margin:0 0 6px;
+.shape-tabs button{
+  flex:1;padding:6px 8px;border:none;background:transparent;
+  border-radius:6px;font-size:11px;font-weight:500;
+  color:var(--text-3);cursor:pointer;font-family:inherit;
+  transition:background .12s,color .12s;
 }
-.math-section[hidden]{display:none}
+.shape-tabs button:hover{color:var(--text);background:var(--surface-2)}
+.shape-tabs button.active{background:var(--accent-soft);color:var(--accent)}
 
-.math-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
+.shape-panel__body{flex:1;overflow-y:auto;padding:10px}
+.shape-panel__body::-webkit-scrollbar{width:6px}
+.shape-panel__body::-webkit-scrollbar-thumb{background:var(--border-2);border-radius:3px}
+.shape-panel__body::-webkit-scrollbar-track{background:transparent}
+
+.shape-tab-content{display:flex;flex-direction:column;gap:8px}
+.shape-tab-content[hidden]{display:none}
+
+/* Reuse existing .stencil-grid styles when moved here */
+.shape-tab-content[data-tab-content="symbols"] .stencil-grid{
+  padding:0;background:transparent;
+}
+
+/* Math grid */
+.math-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 .math-shape-btn{
   display:flex;flex-direction:column;align-items:center;gap:2px;
-  padding:5px 1px 3px;background:var(--surface-2);
+  padding:6px 2px 4px;background:var(--surface-2);
   border:1px solid transparent;border-radius:6px;color:var(--text-2);
   cursor:pointer;font:inherit;
   transition:background .12s,border-color .12s,color .12s,transform .1s;
@@ -850,18 +863,23 @@ body.dark .collab-reconnect{color:#FCD34D}
   transform:translateY(-1px);
 }
 .math-shape-btn:active{transform:scale(.96)}
-.math-shape-btn.active{
-  background:var(--accent-soft);color:var(--accent);border-color:var(--accent);
-}
+.math-shape-btn.active{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 .math-shape-btn svg{
-  width:18px;height:18px;stroke:currentColor;stroke-width:2;fill:none;
+  width:20px;height:20px;stroke:currentColor;stroke-width:2;fill:none;
   stroke-linejoin:round;stroke-linecap:round;
 }
 .math-shape-btn span{
-  font-size:8.5px;font-weight:500;line-height:1.1;
+  font-size:8.5px;font-weight:500;line-height:1.15;text-align:center;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
 }
 
+/* Settings */
+.math-section{padding:8px 0 0;border-top:1px solid var(--border)}
+.math-section[hidden]{display:none}
+.math-section h4{
+  font-size:9.5px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.06em;color:var(--text-3);margin:0 0 6px;
+}
 .math-row{display:flex;gap:5px;align-items:center;margin-bottom:5px}
 .math-inline-field{
   flex:1;display:flex;align-items:center;gap:3px;
@@ -876,9 +894,8 @@ body.dark .collab-reconnect{color:#FCD34D}
 }
 .math-inline-field input{
   flex:1;min-width:0;border:none;background:transparent;
-  font:inherit;font-size:11.5px;color:var(--text);
-  padding:0;outline:none;text-align:right;
-  font-variant-numeric:tabular-nums;
+  font:inherit;font-size:11.5px;color:var(--text);padding:0;
+  outline:none;text-align:right;font-variant-numeric:tabular-nums;
 }
 .math-inline-field .unit{font-size:9.5px;color:var(--text-3);flex-shrink:0}
 
@@ -889,9 +906,7 @@ body.dark .collab-reconnect{color:#FCD34D}
   transition:background .12s,color .12s,border-color .12s;
 }
 .math-icon-btn:hover{background:var(--surface);color:var(--text)}
-.math-icon-btn.active{
-  background:var(--accent-soft);color:var(--accent);border-color:var(--accent);
-}
+.math-icon-btn.active{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 .math-icon-btn svg{width:13px;height:13px}
 
 .math-params{display:grid;grid-template-columns:1fr 1fr;gap:4px 6px}
@@ -912,27 +927,26 @@ body.dark .collab-reconnect{color:#FCD34D}
   grid-column:1/-1;display:flex;align-items:center;gap:6px;
   padding:3px 0;cursor:pointer;user-select:none;
 }
-.math-param-toggle input{
-  width:13px;height:13px;accent-color:var(--accent);margin:0;cursor:pointer;
-}
-.math-param-toggle label{
-  font-size:10.5px;color:var(--text-2);cursor:pointer;
-}
+.math-param-toggle input{width:13px;height:13px;accent-color:var(--accent);margin:0;cursor:pointer}
+.math-param-toggle label{font-size:10.5px;color:var(--text-2);cursor:pointer}
 
-.math-side__hint{
+.shape-hint{
   font-size:10px;color:var(--text-3);line-height:1.4;
   padding:6px 8px;background:var(--surface-2);border-radius:6px;
-  text-align:center;
+  text-align:center;margin-top:2px;
 }
-.math-side__hint:empty{display:none}
+.shape-hint:empty{display:none}
 
-/* Trigger state indicators */
-.math-shapes-trigger{position:relative}
-.math-shapes-trigger.active{background:var(--accent-soft);color:var(--accent)}
-.math-shapes-trigger.has-selection::after{
+.shape-empty{
+  font-size:11px;color:var(--text-3);text-align:center;padding:24px 8px;
+}
+
+/* Trigger button active state */
+.shape-trigger{position:relative}
+.shape-trigger.active{background:var(--accent-soft);color:var(--accent)}
+.shape-trigger.has-selection::after{
   content:'';position:absolute;top:3px;right:3px;
-  width:5px;height:5px;border-radius:50%;
-  background:var(--accent);
+  width:5px;height:5px;border-radius:50%;background:var(--accent);
   box-shadow:0 0 0 1.5px var(--surface);
 }
 
@@ -947,10 +961,11 @@ body.dark .collab-reconnect{color:#FCD34D}
 .math-hud.show{opacity:.92}
 
 @media(max-width:800px){
-  .math-side{
+  .shape-panel{
     top:auto;bottom:76px;right:12px;left:12px;
     width:auto;max-height:55vh;transform:translateY(16px);
   }
-  .math-side.open{transform:translateY(0)}
+  .shape-panel.open{transform:translateY(0)}
+  .math-grid{grid-template-columns:repeat(5,1fr)}
   .math-params{grid-template-columns:1fr 1fr 1fr}
 }

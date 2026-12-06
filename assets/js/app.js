@@ -157,7 +157,9 @@ if (!Array.isArray(recentColors)) recentColors = [];
 // ═════════════════════════════════════════════════════════
 // ELEMENT SANITIZATION
 // ═════════════════════════════════════════════════════════
-var ALLOWED_TOOLS = ['pen','highlighter','line','arrow','rect','ellipse','text','image','stencil','pdf'];
+var ALLOWED_TOOLS = ['pen','highlighter','line','arrow','rect','ellipse','text','image','stencil','pdf',
+  'triangle','right-triangle','parallelogram','trapezoid','rhombus','pentagon','hexagon','octagon','star',
+  'right-angle','coordinate-axes','number-line'];
 
 function validateElement(el){
   if (!isPlainObject(el)) return false;
@@ -681,7 +683,112 @@ function drawFreehand(el){
 // ═════════════════════════════════════════════════════════
 // SHAPES
 // ═════════════════════════════════════════════════════════
+var MATH_SHAPE_IDS = [
+  'triangle','right-triangle','parallelogram','trapezoid','rhombus',
+  'pentagon','hexagon','octagon','star','right-angle','coordinate-axes','number-line'
+];
+function isMathShape(tool){ return MATH_SHAPE_IDS.indexOf(tool) !== -1; }
+
+function mathRegularPoly(cx, cy, rx, ry, count, rotation){
+  var pts = [];
+  for (var i = 0; i < count; i++){
+    var a = rotation + i * Math.PI * 2 / count;
+    pts.push({ x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry });
+  }
+  return pts;
+}
+
+function mathPolygonPoints(tool, x1, y1, x2, y2){
+  var bx = Math.min(x1, x2), by = Math.min(y1, y2);
+  var bw = Math.abs(x2 - x1), bh = Math.abs(y2 - y1);
+  var cx = bx + bw / 2, cy = by + bh / 2;
+  switch(tool){
+    case 'triangle': return [{x:cx,y:by},{x:bx+bw,y:by+bh},{x:bx,y:by+bh}];
+    case 'right-triangle': return [{x:bx,y:by},{x:bx,y:by+bh},{x:bx+bw,y:by+bh}];
+    case 'parallelogram': {
+      var skew = bw * 0.22;
+      return [{x:bx+skew,y:by},{x:bx+bw,y:by},{x:bx+bw-skew,y:by+bh},{x:bx,y:by+bh}];
+    }
+    case 'trapezoid': return [{x:bx+bw*.2,y:by},{x:bx+bw*.8,y:by},{x:bx+bw,y:by+bh},{x:bx,y:by+bh}];
+    case 'rhombus': return [{x:cx,y:by},{x:bx+bw,y:cy},{x:cx,y:by+bh},{x:bx,y:cy}];
+    case 'pentagon': return mathRegularPoly(cx,cy,bw/2,bh/2,5,-Math.PI/2);
+    case 'hexagon': return mathRegularPoly(cx,cy,bw/2,bh/2,6,-Math.PI/2);
+    case 'octagon': return mathRegularPoly(cx,cy,bw/2,bh/2,8,-Math.PI/2+Math.PI/8);
+    case 'star': {
+      var star=[];
+      for(var j=0;j<10;j++){
+        var a=-Math.PI/2+j*Math.PI/5, r=(j%2===0)?1:0.382;
+        star.push({x:cx+Math.cos(a)*bw/2*r,y:cy+Math.sin(a)*bh/2*r});
+      }
+      return star;
+    }
+    case 'right-angle': {
+      var s=Math.min(bw,bh)*0.5;
+      return [{x:bx,y:by+bh-s},{x:bx,y:by+bh},{x:bx+s,y:by+bh}];
+    }
+  }
+  return [];
+}
+
+function drawMathAxis(el, numberLine){
+  var bx=Math.min(el.x1,el.x2), by=Math.min(el.y1,el.y2);
+  var bw=Math.abs(el.x2-el.x1), bh=Math.abs(el.y2-el.y1);
+  var cx=bx+bw/2, cy=by+bh/2;
+  var lineW=Math.max(1,el.width*.5), arrow=Math.max(6,Math.min(14,el.width*3));
+  var tick=Math.max(3,el.width*1.5);
+  ctx.save();
+  ctx.strokeStyle=el.color; ctx.fillStyle=el.color; ctx.lineWidth=lineW;
+  ctx.lineCap='round'; ctx.lineJoin='round';
+  function line(x1,y1,x2,y2){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
+  function arrowHead(x,y,angle){
+    ctx.beginPath();
+    ctx.moveTo(x-arrow*Math.cos(angle-Math.PI/6),y-arrow*Math.sin(angle-Math.PI/6));
+    ctx.lineTo(x,y);
+    ctx.lineTo(x-arrow*Math.cos(angle+Math.PI/6),y-arrow*Math.sin(angle+Math.PI/6));
+    ctx.stroke();
+  }
+  if(numberLine){
+    line(bx,cy,bx+bw,cy); arrowHead(bx+bw,cy,0);
+    var count=10, step=bw/(count+1), tickLen=Math.min(Math.max(5,bh*.22),14);
+    var fs=Math.min(16,Math.max(10,bh*.18));
+    ctx.font='500 '+fs+'px Vazirmatn, system-ui, sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='top'; ctx.direction='ltr';
+    for(var i=1;i<=count;i++){
+      var tx=bx+i*step;
+      line(tx,cy-tickLen/2,tx,cy+tickLen/2);
+      ctx.fillText(String(i-5),tx,cy+tickLen/2+2);
+    }
+  } else {
+    line(bx,cy,bx+bw,cy); arrowHead(bx+bw,cy,0);
+    line(cx,by+bh,cx,by); arrowHead(cx,by,-Math.PI/2);
+    var nt=5, sx=bw/(2*nt), sy=bh/(2*nt);
+    for(var k=1;k<=nt;k++){
+      line(cx+k*sx,cy-tick/2,cx+k*sx,cy+tick/2);
+      line(cx-k*sx,cy-tick/2,cx-k*sx,cy+tick/2);
+      line(cx-tick/2,cy-k*sy,cx+tick/2,cy-k*sy);
+      line(cx-tick/2,cy+k*sy,cx+tick/2,cy+k*sy);
+    }
+  }
+  ctx.restore();
+}
+
+function drawMathShape(el){
+  if(el.tool==='coordinate-axes'){drawMathAxis(el,false);return;}
+  if(el.tool==='number-line'){drawMathAxis(el,true);return;}
+  var pts=mathPolygonPoints(el.tool,el.x1,el.y1,el.x2,el.y2);
+  if(pts.length<2)return;
+  ctx.save();
+  ctx.strokeStyle=el.color; ctx.lineWidth=el.width; ctx.lineCap='round'; ctx.lineJoin='round';
+  ctx.beginPath(); ctx.moveTo(pts[0].x,pts[0].y);
+  for(var i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);
+  var open=el.tool==='right-angle';
+  if(!open)ctx.closePath();
+  if(!open && el.fill && el.fill!=='none'){ctx.fillStyle=el.fill;ctx.fill();}
+  ctx.stroke(); ctx.restore();
+}
+
 function drawShape(el){
+  if (isMathShape(el.tool)){ drawMathShape(el); return; }
   ctx.strokeStyle = el.color;
   ctx.lineWidth = el.width;
   ctx.lineCap = 'round';
@@ -2604,6 +2711,41 @@ function numXML(v){
   return isFinite(n) ? String(n) : '0';
 }
 
+function mathShapeToSVG(el, opAttr, colorSafe, widthSafe){
+  var x1=el.x1,y1=el.y1,x2=el.x2,y2=el.y2;
+  var stroke='stroke="'+colorSafe+'" stroke-width="'+widthSafe+'" stroke-linecap="round" stroke-linejoin="round" fill="none"';
+  if(el.tool==='coordinate-axes' || el.tool==='number-line'){
+    var bx=Math.min(x1,x2),by=Math.min(y1,y2),bw=Math.abs(x2-x1),bh=Math.abs(y2-y1);
+    var cx=bx+bw/2,cy=by+bh/2,arrow=Math.max(6,Math.min(14,(el.width||4)*3)),tick=Math.max(3,(el.width||4)*1.5);
+    var parts=['<g '+stroke+opAttr+'>'];
+    function ln(a,b,c,d){parts.push('<line x1="'+numXML(a)+'" y1="'+numXML(b)+'" x2="'+numXML(c)+'" y2="'+numXML(d)+'"/>');}
+    function ah(x,y,angle){ln(x-arrow*Math.cos(angle-Math.PI/6),y-arrow*Math.sin(angle-Math.PI/6),x,y);ln(x,y,x-arrow*Math.cos(angle+Math.PI/6),y-arrow*Math.sin(angle+Math.PI/6));}
+    if(el.tool==='number-line'){
+      ln(bx,cy,bx+bw,cy);ah(bx+bw,cy,0);
+      var count=10,step=bw/(count+1),tl=Math.min(Math.max(5,bh*.22),14),fs=Math.min(16,Math.max(10,bh*.18));
+      for(var i=1;i<=count;i++){
+        var tx=bx+i*step;ln(tx,cy-tl/2,tx,cy+tl/2);
+        parts.push('</g><text x="'+numXML(tx)+'" y="'+numXML(cy+tl/2+2)+'" text-anchor="middle" font-family="Vazirmatn,system-ui,sans-serif" font-size="'+numXML(fs)+'" fill="'+colorSafe+'"'+opAttr+'>'+String(i-5)+'</text><g '+stroke+opAttr+'>');
+      }
+    }else{
+      ln(bx,cy,bx+bw,cy);ah(bx+bw,cy,0);ln(cx,by+bh,cx,by);ah(cx,by,-Math.PI/2);
+      var nt=5,sx=bw/(2*nt),sy=bh/(2*nt);
+      for(var j=1;j<=nt;j++){
+        ln(cx+j*sx,cy-tick/2,cx+j*sx,cy+tick/2);ln(cx-j*sx,cy-tick/2,cx-j*sx,cy+tick/2);
+        ln(cx-tick/2,cy-j*sy,cx+tick/2,cy-j*sy);ln(cx-tick/2,cy+j*sy,cx+tick/2,cy+j*sy);
+      }
+    }
+    parts.push('</g>');return parts.join('');
+  }
+  var pts=mathPolygonPoints(el.tool,x1,y1,x2,y2);
+  if(pts.length<2)return '';
+  var d='M '+numXML(pts[0].x)+' '+numXML(pts[0].y);
+  for(var p=1;p<pts.length;p++)d+=' L '+numXML(pts[p].x)+' '+numXML(pts[p].y);
+  if(el.tool!=='right-angle')d+=' Z';
+  var fill=(el.tool!=='right-angle'&&el.fill&&el.fill!=='none')?escapeXML(el.fill):'none';
+  return '<path d="'+d+'" '+stroke.replace('fill="none"','fill="'+fill+'"')+opAttr+'/>';
+}
+
 function elementToSVG(el){
   if (el.hidden) return '';
   var opacity = el.opacity != null ? el.opacity : 1;
@@ -2613,6 +2755,9 @@ function elementToSVG(el){
   var widthSafe = numXML(el.width || 4);
   var strokeAttrs = 'stroke="' + colorSafe + '" stroke-width="' + widthSafe + '" stroke-linecap="round" stroke-linejoin="round" fill="none"';
 
+  if (isMathShape(el.tool)){
+    return mathShapeToSVG(el, opAttr, colorSafe, widthSafe);
+  }
   if (el.tool === 'image'){
     return '<image x="' + numXML(el.x) + '" y="' + numXML(el.y) + '" width="' + numXML(el.width) +
       '" height="' + numXML(el.height) + '" xlink:href="' + escapeXML(el.src) + '"' + opAttr + '/>';
@@ -2897,13 +3042,28 @@ function layerName(el){
     case 'image': return 'تصویر';
     case 'pdf': return 'PDF — ص ' + (el.pageNum || '?');
     case 'stencil': return 'شکل';
+    case 'triangle': return 'مثلث';
+    case 'right-triangle': return 'مثلث قائم';
+    case 'parallelogram': return 'متوازی‌الاضلاع';
+    case 'trapezoid': return 'ذوزنقه';
+    case 'rhombus': return 'لوزی';
+    case 'pentagon': return 'پنج‌ضلعی';
+    case 'hexagon': return 'شش‌ضلعی';
+    case 'octagon': return 'هشت‌ضلعی';
+    case 'star': return 'ستاره';
+    case 'right-angle': return 'زاویه قائمه';
+    case 'coordinate-axes': return 'محور مختصات';
+    case 'number-line': return 'محور اعداد';
   }
   return 'آیتم';
 }
 function layerIcon(el){
   var icons = {
     pen: '✎', highlighter: '✏', line: '╱', arrow: '➔',
-    rect: '▭', ellipse: '◯', text: 'T', image: '🖼', stencil: '◆', pdf: '📄'
+    rect: '▭', ellipse: '◯', text: 'T', image: '🖼', stencil: '◆', pdf: '📄',
+    triangle: '△', 'right-triangle': '◿', parallelogram: '▱', trapezoid: '⏢',
+    rhombus: '◇', pentagon: '⬠', hexagon: '⬡', octagon: '⯃', star: '☆',
+    'right-angle': '∟', 'coordinate-axes': '⊕', 'number-line': '↔'
   };
   return icons[el.tool] || '●';
 }
@@ -4230,6 +4390,7 @@ if (brandLogo) brandLogo.addEventListener('error', function(){ brandLogo.hidden 
       for (var j = 0; j < toolBtns.length; j++){
         toolBtns[j].classList.toggle('active', toolBtns[j] === btn);
       }
+      if (typeof syncMathShapesUI === 'function') syncMathShapesUI();
       updateTextSection();
       updateSelectionIndicator();
       scheduleRender();
@@ -5039,18 +5200,949 @@ window.addEventListener('beforeunload', function(){
 
 logger.info('Negar v' + APP_VERSION + ' ready');
 logger.info('Author: github.com/here-is-leo');
-  // ═════════════════════════════════════════════════════════
-// Expose internals for the collaboration module (collab.js)
+
 // ═════════════════════════════════════════════════════════
-window.__negar = {
-  state: state,
-  canvas: canvas,
-  sanitizeElement: sanitizeElement,
-  sanitizeElementsList: sanitizeElementsList,
-  findById: findById,
-  scheduleRender: scheduleRender,
-  uid: uid,
-  num: num
+// ═══ UNIFIED SHAPE LIBRARY (math + symbols) ═════════════
+// ═════════════════════════════════════════════════════════
+(function(){
+'use strict';
+
+var MATH_DEFAULTS_KEY = 'negar-math-defaults-v2';
+var GRID_SIZE = 24;
+var PANEL_ID = 'shape-panel';
+var ACTIVE_TAB = 'math';
+
+var SHAPE_DEFS = {
+  'triangle':        { label: 'مثلث',          params: {}, schema: [] },
+  'right-triangle':  { label: 'مثلث قائم',     params: {}, schema: [] },
+  'parallelogram':   { label: 'متوازی‌الاضلاع', params: { skew: 0.22 }, schema: [
+    { key: 'skew', label: 'شیب', type: 'number', min: 0, max: 0.5, step: 0.01 } ]},
+  'trapezoid':       { label: 'ذوزنقه',         params: { topRatio: 0.6 }, schema: [
+    { key: 'topRatio', label: 'نسبت بالا', type: 'number', min: 0.1, max: 0.9, step: 0.02 } ]},
+  'rhombus':         { label: 'لوزی',           params: {}, schema: [] },
+  'regular-polygon': { label: 'چندضلعی',        params: { sides: 5, rot: -90 }, schema: [
+    { key: 'sides', label: 'اضلاع', type: 'number', min: 3, max: 24, step: 1 },
+    { key: 'rot',   label: 'چرخش°', type: 'number', min: -180, max: 180, step: 1 } ]},
+  'pentagon':        { label: 'پنج‌ضلعی',       params: {}, schema: [] },
+  'hexagon':         { label: 'شش‌ضلعی',        params: {}, schema: [] },
+  'octagon':         { label: 'هشت‌ضلعی',       params: {}, schema: [] },
+  'star':            { label: 'ستاره',          params: { points: 5, innerRatio: 0.382, rot: -90 }, schema: [
+    { key: 'points',     label: 'پرها',       type: 'number', min: 3, max: 16, step: 1 },
+    { key: 'innerRatio', label: 'نسبت داخلی', type: 'number', min: 0.15, max: 0.85, step: 0.01 },
+    { key: 'rot',        label: 'چرخش°',      type: 'number', min: -180, max: 180, step: 1 } ]},
+  'right-angle':     { label: 'زاویه',          params: { arcSize: 0.5 }, schema: [
+    { key: 'arcSize', label: 'کمان', type: 'number', min: 0.2, max: 0.9, step: 0.05 } ]},
+  'coordinate-axes': { label: 'محور مختصات',    params: { ticks: 5, showLabels: true, showArrows: true, showOrigin: true }, schema: [
+    { key: 'ticks',      label: 'تیک‌ها', type: 'number', min: 2, max: 20, step: 1 },
+    { key: 'showLabels', label: 'اعداد',  type: 'toggle' },
+    { key: 'showArrows', label: 'فلش',    type: 'toggle' },
+    { key: 'showOrigin', label: 'مبدأ',   type: 'toggle' } ]},
+  'number-line':     { label: 'محور اعداد',     params: { ticks: 10, startNum: -5, showLabels: true, showArrows: true }, schema: [
+    { key: 'ticks',      label: 'تیک‌ها', type: 'number', min: 2, max: 20, step: 1 },
+    { key: 'startNum',   label: 'شروع',   type: 'number', min: -100, max: 100, step: 1 },
+    { key: 'showLabels', label: 'اعداد',  type: 'toggle' },
+    { key: 'showArrows', label: 'فلش',    type: 'toggle' } ]},
+  'angle-arc':       { label: 'زاویه با کمان',  params: { degrees: 90 }, schema: [
+    { key: 'degrees', label: 'درجه', type: 'number', min: 5, max: 355, step: 5 } ]}
 };
+var MATH_SHAPE_IDS = Object.keys(SHAPE_DEFS);
+
+MATH_SHAPE_IDS.forEach(function(id){
+  if (ALLOWED_TOOLS.indexOf(id) === -1) ALLOWED_TOOLS.push(id);
+});
+function isMathShape(tool){ return MATH_SHAPE_IDS.indexOf(tool) !== -1; }
+
+var mathDefaults = { width: 200, height: 200, lockAspect: false, rotation: 0, snapGrid: false, params: {} };
+(function(){
+  try {
+    var s = JSON.parse(localStorage.getItem(MATH_DEFAULTS_KEY) || '{}');
+    if (isPlainObject(s)){
+      ['width','height','rotation'].forEach(function(k){
+        if (typeof s[k] === 'number') mathDefaults[k] = num(s[k], 10, 5000, 200);
+      });
+      if (typeof s.lockAspect === 'boolean') mathDefaults.lockAspect = s.lockAspect;
+      if (typeof s.snapGrid === 'boolean') mathDefaults.snapGrid = s.snapGrid;
+      if (isPlainObject(s.params)) mathDefaults.params = s.params;
+    }
+  } catch(e){}
+})();
+function _saveMathDefaults(){ try { localStorage.setItem(MATH_DEFAULTS_KEY, JSON.stringify(mathDefaults)); } catch(e){} }
+
+function _sanitizeParams(tool, params){
+  var def = SHAPE_DEFS[tool];
+  if (!def || !def.schema || !def.schema.length) return {};
+  var src = isPlainObject(params) ? params : {};
+  var out = {};
+  def.schema.forEach(function(f){
+    var v = src[f.key];
+    if (v === undefined) v = def.params[f.key];
+    if (f.type === 'toggle'){ out[f.key] = (v === true || v === 'true'); }
+    else {
+      var n = Number(v);
+      if (!isFinite(n)) n = def.params[f.key] || 0;
+      if (f.min != null && n < f.min) n = f.min;
+      if (f.max != null && n > f.max) n = f.max;
+      out[f.key] = n;
+    }
+  });
+  return out;
+}
+
+// ── Sanitize patch ──
+var _origSanitize = sanitizeElement;
+sanitizeElement = function(el){
+  var out = _origSanitize.call(this, el);
+  if (out && isMathShape(out.tool)){
+    out.rotation = num(el.rotation, -360, 360, 0);
+    out.params = _sanitizeParams(out.tool, el.params);
+    if (typeof el.lockAspect === 'boolean') out.lockAspect = el.lockAspect;
+  }
+  return out;
+};
+
+// ── Rotation-aware bounds ──
+var _origBounds = elementBounds;
+elementBounds = function(el){
+  if (!isMathShape(el.tool) || !el.rotation) return _origBounds(el);
+  var b = _origBounds(el);
+  var cx = b.x + b.w/2, cy = b.y + b.h/2;
+  var rad = el.rotation * Math.PI/180, cos = Math.cos(rad), sin = Math.sin(rad);
+  var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  [[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]].forEach(function(c){
+    var dx = c[0]-cx, dy = c[1]-cy;
+    var rx = cx + dx*cos - dy*sin, ry = cy + dx*sin + dy*cos;
+    if (rx<minX) minX=rx; if (rx>maxX) maxX=rx;
+    if (ry<minY) minY=ry; if (ry>maxY) maxY=ry;
+  });
+  return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+};
+
+// ── Draw patch ──
+var _origDrawShape = drawShape;
+drawShape = function(el){
+  if (isMathShape(el.tool)){ try { _drawMathShape(el); } catch(e){ logger.warn('drawMathShape failed', e); } return; }
+  _origDrawShape(el);
+};
+
+function _finish(c, canFill){ if (canFill) c.fill(); c.stroke(); }
+
+function _drawMathShape(el){
+  var bx = Math.min(el.x1, el.x2), by = Math.min(el.y1, el.y2);
+  var bw = Math.abs(el.x2 - el.x1), bh = Math.abs(el.y2 - el.y1);
+  if (bw < 0.5 || bh < 0.5) return;
+  var cx = bx + bw/2, cy = by + bh/2, P = el.params || {};
+  var canFill = el.fill && el.fill !== 'none';
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (el.rotation) ctx.rotate(el.rotation * Math.PI/180);
+  ctx.translate(-bw/2, -bh/2);
+  ctx.strokeStyle = el.color; ctx.lineWidth = el.width;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (canFill) ctx.fillStyle = el.fill;
+
+  switch(el.tool){
+    case 'triangle':
+      ctx.beginPath(); ctx.moveTo(bw/2,0); ctx.lineTo(bw,bh); ctx.lineTo(0,bh); ctx.closePath();
+      _finish(ctx, canFill); break;
+    case 'right-triangle':
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,bh); ctx.lineTo(bw,bh); ctx.closePath();
+      _finish(ctx, canFill); break;
+    case 'parallelogram': {
+      var sk = bw * (P.skew != null ? P.skew : 0.22);
+      ctx.beginPath(); ctx.moveTo(sk,0); ctx.lineTo(bw,0); ctx.lineTo(bw-sk,bh); ctx.lineTo(0,bh); ctx.closePath();
+      _finish(ctx, canFill); break;
+    }
+    case 'trapezoid': {
+      var tr = P.topRatio != null ? P.topRatio : 0.6;
+      var tw = bw*tr, tx = (bw-tw)/2;
+      ctx.beginPath(); ctx.moveTo(tx,0); ctx.lineTo(tx+tw,0); ctx.lineTo(bw,bh); ctx.lineTo(0,bh); ctx.closePath();
+      _finish(ctx, canFill); break;
+    }
+    case 'rhombus':
+      ctx.beginPath(); ctx.moveTo(bw/2,0); ctx.lineTo(bw,bh/2); ctx.lineTo(bw/2,bh); ctx.lineTo(0,bh/2); ctx.closePath();
+      _finish(ctx, canFill); break;
+    case 'regular-polygon':
+    case 'pentagon':
+    case 'hexagon':
+    case 'octagon': {
+      var n = el.tool==='pentagon'?5 : el.tool==='hexagon'?6 : el.tool==='octagon'?8 : (Math.round(P.sides)||5);
+      var rot = (P.rot != null ? P.rot : -90) * Math.PI/180;
+      ctx.beginPath();
+      for (var i=0; i<n; i++){
+        var a = rot + i*2*Math.PI/n;
+        var px = bw/2 + Math.cos(a)*bw/2, py = bh/2 + Math.sin(a)*bh/2;
+        i===0 ? ctx.moveTo(px,py) : ctx.lineTo(px,py);
+      }
+      ctx.closePath(); _finish(ctx, canFill); break;
+    }
+    case 'star': {
+      var pts = Math.max(3, Math.round(P.points)||5);
+      var innerR = P.innerRatio != null ? P.innerRatio : 0.382;
+      var srot = (P.rot != null ? P.rot : -90) * Math.PI/180;
+      ctx.beginPath();
+      for (var j=0; j<pts*2; j++){
+        var a2 = srot + j*Math.PI/pts, r = j%2===0?1:innerR;
+        var px2 = bw/2 + Math.cos(a2)*bw/2*r, py2 = bh/2 + Math.sin(a2)*bh/2*r;
+        j===0 ? ctx.moveTo(px2,py2) : ctx.lineTo(px2,py2);
+      }
+      ctx.closePath(); _finish(ctx, canFill); break;
+    }
+    case 'right-angle': {
+      var as = P.arcSize != null ? P.arcSize : 0.5;
+      var arm = Math.min(bw,bh)*as;
+      ctx.beginPath(); ctx.moveTo(0,bh-arm); ctx.lineTo(0,bh); ctx.lineTo(arm,bh); ctx.stroke(); break;
+    }
+    case 'coordinate-axes': _drawAxes(bw,bh,P); break;
+    case 'number-line':     _drawNumberLine(bw,bh,P); break;
+    case 'angle-arc':       _drawAngleArc(bw,bh,P); break;
+  }
+  ctx.restore();
+}
+
+function _drawAxes(w, h, P){
+  var ticks = Math.max(2, Math.round(P.ticks)||5);
+  var tickLen = Math.max(3, Math.min(w,h)*0.03), arrow = Math.max(6, Math.min(w,h)*0.05);
+  ctx.beginPath();
+  ctx.moveTo(0,h/2); ctx.lineTo(w,h/2);
+  if (P.showArrows !== false){
+    ctx.moveTo(w-arrow,h/2-arrow*0.6); ctx.lineTo(w,h/2); ctx.lineTo(w-arrow,h/2+arrow*0.6);
+  }
+  ctx.moveTo(w/2,h); ctx.lineTo(w/2,0);
+  if (P.showArrows !== false){
+    ctx.moveTo(w/2-arrow*0.6,arrow); ctx.lineTo(w/2,0); ctx.lineTo(w/2+arrow*0.6,arrow);
+  }
+  ctx.stroke();
+  var stepX = w/(2*ticks), stepY = h/(2*ticks);
+  for (var i=1; i<=ticks; i++){
+    ctx.beginPath(); ctx.moveTo(w/2+i*stepX,h/2-tickLen/2); ctx.lineTo(w/2+i*stepX,h/2+tickLen/2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(w/2-i*stepX,h/2-tickLen/2); ctx.lineTo(w/2-i*stepX,h/2+tickLen/2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(w/2-tickLen/2,h/2-i*stepY); ctx.lineTo(w/2+tickLen/2,h/2-i*stepY); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(w/2-tickLen/2,h/2+i*stepY); ctx.lineTo(w/2+tickLen/2,h/2+i*stepY); ctx.stroke();
+  }
+  if (P.showLabels !== false){
+    var fs = Math.max(9, Math.min(w,h)*0.05);
+    ctx.font = '500 '+fs+'px Vazirmatn, system-ui, sans-serif';
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.textAlign='center'; ctx.textBaseline='top'; ctx.direction='ltr';
+    for (var k=1; k<=ticks; k++){
+      ctx.fillText(String(k), w/2+k*stepX, h/2+tickLen+2);
+      ctx.fillText(String(-k), w/2-k*stepX, h/2+tickLen+2);
+    }
+    ctx.textAlign='right'; ctx.textBaseline='middle';
+    for (var m=1; m<=ticks; m++){
+      ctx.fillText(String(m), w/2-tickLen-4, h/2-m*stepY);
+      ctx.fillText(String(-m), w/2-tickLen-4, h/2+m*stepY);
+    }
+  }
+  if (P.showOrigin !== false){
+    ctx.beginPath(); ctx.arc(w/2,h/2, Math.max(2, Math.min(w,h)*0.012), 0, Math.PI*2); ctx.fill();
+  }
+}
+
+function _drawNumberLine(w, h, P){
+  var ticks = Math.max(2, Math.round(P.ticks)||10);
+  var startNum = Math.round(P.startNum)||-5;
+  var cy = h/2, arrow = Math.max(6, Math.min(w,h)*0.05), tickLen = Math.max(6, Math.min(h*0.4,14));
+  ctx.beginPath(); ctx.moveTo(0,cy); ctx.lineTo(w,cy);
+  if (P.showArrows !== false){
+    ctx.moveTo(w-arrow,cy-arrow*0.6); ctx.lineTo(w,cy); ctx.lineTo(w-arrow,cy+arrow*0.6);
+  }
+  ctx.stroke();
+  var step = w/(ticks+1);
+  var fs = Math.max(9, Math.min(h*0.35,14));
+  if (P.showLabels !== false){
+    ctx.font = '500 '+fs+'px Vazirmatn, system-ui, sans-serif';
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.textAlign='center'; ctx.textBaseline='top'; ctx.direction='ltr';
+  }
+  for (var i=1; i<=ticks; i++){
+    ctx.beginPath(); ctx.moveTo(i*step,cy-tickLen/2); ctx.lineTo(i*step,cy+tickLen/2); ctx.stroke();
+    if (P.showLabels !== false) ctx.fillText(String(startNum+i-1), i*step, cy+tickLen/2+2);
+  }
+}
+
+function _drawAngleArc(w, h, P){
+  var deg = P.degrees != null ? P.degrees : 90;
+  var r = Math.min(w,h), cx = 0, cy = h;
+  var a0 = -Math.PI/2 - (deg*Math.PI/180)/2, a1 = a0 + deg*Math.PI/180;
+  ctx.beginPath();
+  ctx.moveTo(cx,cy); ctx.lineTo(cx+Math.cos(a0)*r, cy+Math.sin(a0)*r);
+  ctx.moveTo(cx,cy); ctx.lineTo(cx+Math.cos(a1)*r, cy+Math.sin(a1)*r);
+  ctx.stroke();
+  var arcR = Math.min(r*0.35, Math.min(w,h)*0.5);
+  ctx.beginPath(); ctx.arc(cx,cy,arcR,a0,a1); ctx.stroke();
+  var fs = Math.max(10, Math.min(w,h)*0.06);
+  ctx.font = '600 '+fs+'px Vazirmatn, system-ui, sans-serif';
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.direction='ltr';
+  var midA = (a0+a1)/2;
+  ctx.fillText(deg+'°', cx+Math.cos(midA)*(arcR+fs*0.8), cy+Math.sin(midA)*(arcR+fs*0.8));
+}
+
+// ── SVG export patch ──
+var _origElementToSVG = elementToSVG;
+elementToSVG = function(el){
+  if (!isMathShape(el.tool)) return _origElementToSVG(el);
+  if (el.hidden) return '';
+  var bx = Math.min(el.x1, el.x2), by = Math.min(el.y1, el.y2);
+  var bw = Math.abs(el.x2 - el.x1), bh = Math.abs(el.y2 - el.y1);
+  if (bw < 0.5 || bh < 0.5) return '';
+  var cx = bx+bw/2, cy = by+bh/2, P = el.params || {};
+  var opacity = el.opacity != null ? el.opacity : 1;
+  var opAttr = opacity < 1 ? ' opacity="'+numXML(opacity)+'"' : '';
+  var colorSafe = escapeXML(el.color || '#18181B');
+  var fillC = (el.fill && el.fill !== 'none') ? escapeXML(el.fill) : 'none';
+  var strokeW = numXML(el.width || 4);
+  var baseStroke = ' stroke="'+colorSafe+'" stroke-width="'+strokeW+'" stroke-linecap="round" stroke-linejoin="round"';
+  var rot = el.rotation || 0;
+  var tfAttr = rot ? ' transform="rotate('+numXML(rot)+' '+numXML(cx)+' '+numXML(cy)+')"' : '';
+  function polyD(points){
+    return points.map(function(p,i){ return (i===0?'M':'L')+numXML(p[0])+' '+numXML(p[1]); }).join(' ')+' Z';
+  }
+  var inner = '';
+  switch (el.tool){
+    case 'triangle':       inner = '<path d="'+polyD([[cx,by],[bx+bw,by+bh],[bx,by+bh]])+'"'+baseStroke+' fill="'+fillC+'"/>'; break;
+    case 'right-triangle': inner = '<path d="'+polyD([[bx,by],[bx,by+bh],[bx+bw,by+bh]])+'"'+baseStroke+' fill="'+fillC+'"/>'; break;
+    case 'parallelogram': {
+      var sk = bw * (P.skew != null ? P.skew : 0.22);
+      inner = '<path d="'+polyD([[bx+sk,by],[bx+bw,by],[bx+bw-sk,by+bh],[bx,by+bh]])+'"'+baseStroke+' fill="'+fillC+'"/>'; break;
+    }
+    case 'trapezoid': {
+      var tr = P.topRatio != null ? P.topRatio : 0.6;
+      var tw = bw*tr, tx = bx+(bw-tw)/2;
+      inner = '<path d="'+polyD([[tx,by],[tx+tw,by],[bx+bw,by+bh],[bx,by+bh]])+'"'+baseStroke+' fill="'+fillC+'"/>'; break;
+    }
+    case 'rhombus':        inner = '<path d="'+polyD([[cx,by],[bx+bw,cy],[cx,by+bh],[bx,cy]])+'"'+baseStroke+' fill="'+fillC+'"/>'; break;
+    case 'regular-polygon':
+    case 'pentagon':
+    case 'hexagon':
+    case 'octagon': {
+      var n = el.tool==='pentagon'?5 : el.tool==='hexagon'?6 : el.tool==='octagon'?8 : (Math.round(P.sides)||5);
+      var rotIn = (P.rot != null ? P.rot : -90) * Math.PI/180;
+      var ptsArr = [];
+      for (var i=0; i<n; i++){
+        var a = rotIn + i*2*Math.PI/n;
+        ptsArr.push([cx+Math.cos(a)*bw/2, cy+Math.sin(a)*bh/2]);
+      }
+      inner = '<path d="'+polyD(ptsArr)+'"'+baseStroke+' fill="'+fillC+'"/>'; break;
+    }
+    case 'star': {
+      var spts = Math.max(3, Math.round(P.points)||5);
+      var innerR = P.innerRatio != null ? P.innerRatio : 0.382;
+      var srot = (P.rot != null ? P.rot : -90) * Math.PI/180;
+      var sp = [];
+      for (var j=0; j<spts*2; j++){
+        var a2 = srot + j*Math.PI/spts, r = j%2===0?1:innerR;
+        sp.push([cx+Math.cos(a2)*bw/2*r, cy+Math.sin(a2)*bh/2*r]);
+      }
+      inner = '<path d="'+polyD(sp)+'"'+baseStroke+' fill="'+fillC+'"/>'; break;
+    }
+    case 'right-angle': {
+      var as = P.arcSize != null ? P.arcSize : 0.5;
+      var arm = Math.min(bw,bh)*as;
+      inner = '<path d="M'+numXML(bx)+' '+numXML(by+bh-arm)+' L'+numXML(bx)+' '+numXML(by+bh)+' L'+numXML(bx+arm)+' '+numXML(by+bh)+'" fill="none"'+baseStroke+'/>'; break;
+    }
+    case 'coordinate-axes': {
+      var tks = Math.max(2, Math.round(P.ticks)||5);
+      var tl = Math.max(3, Math.min(bw,bh)*0.03), ar = Math.max(6, Math.min(bw,bh)*0.05);
+      inner = '<g fill="none"'+baseStroke+'>';
+      inner += '<line x1="'+numXML(bx)+'" y1="'+numXML(cy)+'" x2="'+numXML(bx+bw)+'" y2="'+numXML(cy)+'"/>';
+      inner += '<line x1="'+numXML(cx)+'" y1="'+numXML(by+bh)+'" x2="'+numXML(cx)+'" y2="'+numXML(by)+'"/>';
+      if (P.showArrows !== false){
+        inner += '<polyline points="'+[bx+bw-ar,cy-ar*0.6,bx+bw,cy,bx+bw-ar,cy+ar*0.6].map(numXML).join(',')+'"/>';
+        inner += '<polyline points="'+[cx-ar*0.6,by+ar,cx,by,cx+ar*0.6,by+ar].map(numXML).join(',')+'"/>';
+      }
+      var sx = bw/(2*tks), sy = bh/(2*tks);
+      for (var k=1; k<=tks; k++){
+        inner += '<line x1="'+numXML(cx+k*sx)+'" y1="'+numXML(cy-tl/2)+'" x2="'+numXML(cx+k*sx)+'" y2="'+numXML(cy+tl/2)+'"/>';
+        inner += '<line x1="'+numXML(cx-k*sx)+'" y1="'+numXML(cy-tl/2)+'" x2="'+numXML(cx-k*sx)+'" y2="'+numXML(cy+tl/2)+'"/>';
+        inner += '<line x1="'+numXML(cx-tl/2)+'" y1="'+numXML(cy-k*sy)+'" x2="'+numXML(cx+tl/2)+'" y2="'+numXML(cy-k*sy)+'"/>';
+        inner += '<line x1="'+numXML(cx-tl/2)+'" y1="'+numXML(cy+k*sy)+'" x2="'+numXML(cx+tl/2)+'" y2="'+numXML(cy+k*sy)+'"/>';
+      }
+      inner += '</g>'; break;
+    }
+    case 'number-line': {
+      var nt = Math.max(2, Math.round(P.ticks)||10);
+      var sn = Math.round(P.startNum)||-5, nar = Math.max(6, Math.min(bw,bh)*0.05);
+      var ntl = Math.max(6, Math.min(bh*0.4,14));
+      inner = '<g fill="none"'+baseStroke+'>';
+      inner += '<line x1="'+numXML(bx)+'" y1="'+numXML(cy)+'" x2="'+numXML(bx+bw)+'" y2="'+numXML(cy)+'"/>';
+      if (P.showArrows !== false){
+        inner += '<polyline points="'+[bx+bw-nar,cy-nar*0.6,bx+bw,cy,bx+bw-nar,cy+nar*0.6].map(numXML).join(',')+'"/>';
+      }
+      var nstep = bw/(nt+1);
+      for (var ti=1; ti<=nt; ti++){
+        inner += '<line x1="'+numXML(bx+ti*nstep)+'" y1="'+numXML(cy-ntl/2)+'" x2="'+numXML(bx+ti*nstep)+'" y2="'+numXML(cy+ntl/2)+'"/>';
+      }
+      inner += '</g>'; break;
+    }
+    case 'angle-arc': {
+      var deg = P.degrees != null ? P.degrees : 90;
+      var rr = Math.min(bw,bh), vx = bx, vy = by+bh;
+      var a0 = -Math.PI/2 - (deg*Math.PI/180)/2, a1 = a0 + deg*Math.PI/180;
+      var arcR = Math.min(rr*0.35, Math.min(bw,bh)*0.5);
+      inner = '<g fill="none"'+baseStroke+'>';
+      inner += '<line x1="'+numXML(vx)+'" y1="'+numXML(vy)+'" x2="'+numXML(vx+Math.cos(a0)*rr)+'" y2="'+numXML(vy+Math.sin(a0)*rr)+'"/>';
+      inner += '<line x1="'+numXML(vx)+'" y1="'+numXML(vy)+'" x2="'+numXML(vx+Math.cos(a1)*rr)+'" y2="'+numXML(vy+Math.sin(a1)*rr)+'"/>';
+      var ax0 = vx+Math.cos(a0)*arcR, ay0 = vy+Math.sin(a0)*arcR;
+      var ax1 = vx+Math.cos(a1)*arcR, ay1 = vy+Math.sin(a1)*arcR;
+      inner += '<path d="M '+numXML(ax0)+' '+numXML(ay0)+' A '+numXML(arcR)+' '+numXML(arcR)+' 0 '+((deg>180)?1:0)+' 1 '+numXML(ax1)+' '+numXML(ay1)+'"/>';
+      inner += '</g>'; break;
+    }
+  }
+  if (!inner) return '';
+  return '<g'+tfAttr+opAttr+'>'+inner+'</g>';
+};
+
+// ── Icons ──
+var ICON_STYLE = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+var MATH_ICONS = {
+  'triangle':        '<polygon points="24,6 42,42 6,42" '+ICON_STYLE+'/>',
+  'right-triangle':  '<polygon points="8,8 8,40 42,40" '+ICON_STYLE+'/>',
+  'parallelogram':   '<polygon points="16,8 44,8 32,40 4,40" '+ICON_STYLE+'/>',
+  'trapezoid':       '<polygon points="14,8 34,8 44,40 4,40" '+ICON_STYLE+'/>',
+  'rhombus':         '<polygon points="24,4 44,24 24,44 4,24" '+ICON_STYLE+'/>',
+  'regular-polygon': '<polygon points="24,4 43,18 36,42 12,42 5,18" '+ICON_STYLE+'/>',
+  'pentagon':        '<polygon points="24,4 43,18 36,42 12,42 5,18" '+ICON_STYLE+'/>',
+  'hexagon':         '<polygon points="14,6 34,6 44,24 34,42 14,42 4,24" '+ICON_STYLE+'/>',
+  'octagon':         '<polygon points="14,4 34,4 44,14 44,34 34,44 14,44 4,34 4,14" '+ICON_STYLE+'/>',
+  'star':            '<polygon points="24,3 30,18 46,18 33,28 38,44 24,34 10,44 15,28 2,18 18,18" '+ICON_STYLE+'/>',
+  'right-angle':     '<polyline points="8,42 8,20 30,20" '+ICON_STYLE+'/>',
+  'coordinate-axes': '<line x1="4" y1="24" x2="44" y2="24" '+ICON_STYLE+'/><line x1="24" y1="44" x2="24" y2="4" '+ICON_STYLE+'/><polyline points="20,8 24,4 28,8" '+ICON_STYLE+'/><polyline points="40,20 44,24 40,28" '+ICON_STYLE+'/>',
+  'number-line':     '<line x1="4" y1="24" x2="44" y2="24" '+ICON_STYLE+'/><line x1="12" y1="19" x2="12" y2="29" '+ICON_STYLE+'/><line x1="24" y1="19" x2="24" y2="29" '+ICON_STYLE+'/><line x1="36" y1="19" x2="36" y2="29" '+ICON_STYLE+'/><polyline points="40,20 44,24 40,28" '+ICON_STYLE+'/>',
+  'angle-arc':       '<line x1="4" y1="40" x2="44" y2="40" '+ICON_STYLE+'/><line x1="4" y1="40" x2="36" y2="8" '+ICON_STYLE+'/><path d="M 20 40 A 16 16 0 0 0 14 24" '+ICON_STYLE+'/>'
+};
+
+var TRIGGER_ICON =
+  '<svg viewBox="0 0 24 24">' +
+    '<rect x="3" y="3" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>' +
+    '<circle cx="17" cy="7" r="4" fill="none" stroke="currentColor" stroke-width="2"/>' +
+    '<path d="M7 21l-4-7h8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>' +
+    '<rect x="14" y="14" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>' +
+  '</svg>';
+
+// ═════════════════════════════════════════════════════════
+// Panel UI
+// ═════════════════════════════════════════════════════════
+function _buildPanelHTML(){
+  return '' +
+    '<div class="shape-panel__head">' +
+      '<h3>کتابخانه اشکال</h3>' +
+      '<button class="shape-panel__close" aria-label="بستن">' +
+        '<svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>' +
+      '</button>' +
+    '</div>' +
+    '<div class="shape-tabs" role="tablist">' +
+      '<button data-tab="math" class="active" role="tab">هندسی</button>' +
+      '<button data-tab="symbols" role="tab">نمادها</button>' +
+    '</div>' +
+    '<div class="shape-panel__body">' +
+      '<div data-tab-content="math" class="shape-tab-content">' +
+        '<section class="math-section"><div class="math-grid"></div></section>' +
+        '<section class="math-section" id="math-settings" hidden>' +
+          '<h4>ابعاد</h4>' +
+          '<div class="math-row">' +
+            '<div class="math-inline-field"><span class="lbl">W</span><input type="number" id="math-w" min="10" max="5000" step="1"></div>' +
+            '<div class="math-inline-field"><span class="lbl">H</span><input type="number" id="math-h" min="10" max="5000" step="1"></div>' +
+            '<button class="math-icon-btn" id="math-lock" title="قفل نسبت" aria-pressed="false">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>' +
+            '</button>' +
+          '</div>' +
+          '<div class="math-row">' +
+            '<div class="math-inline-field"><span class="lbl">↻</span><input type="number" id="math-rot" min="-360" max="360" step="1"><span class="unit">°</span></div>' +
+            '<button class="math-icon-btn" id="math-snap" title="قفل به شبکه" aria-pressed="false">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>' +
+            '</button>' +
+          '</div>' +
+        '</section>' +
+        '<section class="math-section" id="math-params-section" hidden>' +
+          '<h4>پارامترها</h4>' +
+          '<div class="math-params" id="math-params-container"></div>' +
+        '</section>' +
+        '<div class="shape-hint" id="math-hint"></div>' +
+      '</div>' +
+      '<div data-tab-content="symbols" class="shape-tab-content" hidden>' +
+        '<div class="symbols-slot"></div>' +
+      '</div>' +
+    '</div>';
+}
+
+function _initPanel(){
+  if (document.getElementById(PANEL_ID)) return;
+  var toolbar = document.querySelector('.toolbar');
+  if (!toolbar) return;
+
+  // Hide old stencil trigger + panel (their content will be moved)
+  var oldStencilBtn = document.getElementById('stencil-toggle');
+  if (oldStencilBtn) oldStencilBtn.style.display = 'none';
+  var oldStencilPanel = document.getElementById('stencil-panel');
+  if (oldStencilPanel) oldStencilPanel.style.display = 'none';
+
+  // Create unified trigger
+  var trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'tool shape-trigger';
+  trigger.setAttribute('aria-label', 'کتابخانه اشکال');
+  trigger.title = 'کتابخانه اشکال';
+  trigger.innerHTML = TRIGGER_ICON;
+  trigger.addEventListener('click', function(e){
+    e.preventDefault(); e.stopImmediatePropagation();
+    _togglePanel();
+  }, true);
+
+  // Insert after .tool[data-tool="hand"]
+  var handBtn = toolbar.querySelector('.tool[data-tool="hand"]');
+  if (handBtn){
+    var div1 = document.createElement('div'); div1.className = 'divider';
+    var div2 = document.createElement('div'); div2.className = 'divider';
+    handBtn.after(div1);
+    div1.after(trigger);
+    trigger.after(div2);
+  } else {
+    toolbar.insertBefore(trigger, toolbar.firstChild);
+  }
+
+  // Build panel
+  var panel = document.createElement('div');
+  panel.id = PANEL_ID;
+  panel.className = 'shape-panel';
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', 'کتابخانه اشکال');
+  panel.innerHTML = _buildPanelHTML();
+  document.body.appendChild(panel);
+
+  // Populate math grid
+  var mathGrid = panel.querySelector('.math-grid');
+  MATH_SHAPE_IDS.forEach(function(id){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'math-shape-btn';
+    b.dataset.shape = id;
+    b.title = SHAPE_DEFS[id].label;
+    b.setAttribute('aria-label', SHAPE_DEFS[id].label);
+    b.innerHTML = '<svg viewBox="0 0 48 48">' + MATH_ICONS[id] + '</svg><span>' + SHAPE_DEFS[id].label + '</span>';
+    b.addEventListener('click', function(){ _selectMathShape(id); });
+    mathGrid.appendChild(b);
+  });
+
+  // Move stencil grid into symbols tab
+  var stencilGrid = document.getElementById('stencil-grid');
+  var slot = panel.querySelector('.symbols-slot');
+  if (stencilGrid && slot){
+    slot.appendChild(stencilGrid);
+    if (stencilGrid.children.length === 0){
+      slot.innerHTML = '<div class="shape-empty">نمادی برای نمایش نیست</div>';
+    }
+  } else if (slot) {
+    slot.innerHTML = '<div class="shape-empty">کتابخانه نمادها بارگذاری نشد</div>';
+  }
+
+  // Tab switching
+  panel.querySelectorAll('.shape-tabs button').forEach(function(btn){
+    btn.addEventListener('click', function(){ _switchTab(btn.dataset.tab); });
+  });
+
+  // Close
+  panel.querySelector('.shape-panel__close').addEventListener('click', _closePanel);
+
+  // Size/param controls
+  ['math-w','math-h','math-rot'].forEach(function(id){
+    var inp = document.getElementById(id);
+    if (inp) inp.addEventListener('change', _applySizeChange);
+  });
+  var lockBtn = document.getElementById('math-lock');
+  if (lockBtn) lockBtn.addEventListener('click', function(){
+    var on = this.classList.toggle('active');
+    this.setAttribute('aria-pressed', on);
+    var t = _mathTarget();
+    if (!t) return;
+    if (t.mode === 'edit') t.element.lockAspect = on;
+    else { mathDefaults.lockAspect = on; _saveMathDefaults(); }
+  });
+  var snapBtn = document.getElementById('math-snap');
+  if (snapBtn) snapBtn.addEventListener('click', function(){
+    var on = this.classList.toggle('active');
+    this.setAttribute('aria-pressed', on);
+    mathDefaults.snapGrid = on;
+    _saveMathDefaults();
+  });
+
+  // HUD
+  var hud = document.createElement('div');
+  hud.id = 'math-hud'; hud.className = 'math-hud';
+  document.body.appendChild(hud);
+
+  // Sync on selection/tool change
+  canvas.addEventListener('pointerup', function(){ setTimeout(_syncPanel, 0); });
+  if (window.MutationObserver){
+    new MutationObserver(function(){
+      var p = document.getElementById(PANEL_ID);
+      if (p && p.classList.contains('open')) _syncPanel();
+    }).observe(document.body, { attributes: true, attributeFilter: ['data-tool'] });
+  }
+
+  // Esc to close panel (unless drawing)
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Escape') return;
+    if (state.current || state.dragging) return;
+    var p = document.getElementById(PANEL_ID);
+    if (p && p.classList.contains('open')){
+      _closePanel();
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+}
+
+function _switchTab(tab){
+  var panel = document.getElementById(PANEL_ID);
+  if (!panel) return;
+  ACTIVE_TAB = tab;
+  panel.querySelectorAll('.shape-tabs button').forEach(function(b){
+    b.classList.toggle('active', b.dataset.tab === tab);
+  });
+  panel.querySelectorAll('.shape-tab-content').forEach(function(c){
+    c.hidden = c.dataset.tabContent !== tab;
+  });
+}
+
+function _togglePanel(){
+  var panel = document.getElementById(PANEL_ID);
+  if (!panel) return;
+  if (panel.classList.contains('open')) _closePanel();
+  else _openPanel();
+}
+
+function _openPanel(){
+  var panel = document.getElementById(PANEL_ID);
+  if (!panel) return;
+  // Close other panels
+  document.querySelectorAll('.side-panel.open, .panel.open').forEach(function(x){
+    x.classList.remove('open');
+  });
+  panel.classList.add('open');
+  _switchTab(ACTIVE_TAB);
+  _syncPanel();
+}
+
+function _closePanel(){
+  var panel = document.getElementById(PANEL_ID);
+  if (panel) panel.classList.remove('open');
+}
+
+function _selectMathShape(id){
+  state.tool = id;
+  document.body.dataset.tool = id;
+  mathDefaults.params[id] = _sanitizeParams(id, mathDefaults.params[id] || SHAPE_DEFS[id].params);
+  _saveMathDefaults();
+  _syncPanel();
+  scheduleRender();
+}
+
+function _mathTarget(){
+  var ids = selectedIds(), mathSel = [];
+  for (var i = 0; i < ids.length; i++){
+    var el = findById(ids[i]);
+    if (el && isMathShape(el.tool)) mathSel.push(el);
+  }
+  if (mathSel.length === 1) return { mode:'edit', element: mathSel[0] };
+  if (isMathShape(state.tool)) return { mode:'default', tool: state.tool };
+  return null;
+}
+
+function _syncPanelTab(){
+  var ids = selectedIds();
+  if (ids.length === 1){
+    var el = findById(ids[0]);
+    if (el){
+      if (isMathShape(el.tool)) _switchTab('math');
+      else if (el.tool === 'stencil') _switchTab('symbols');
+    }
+  }
+}
+
+function _syncPanel(){
+  var panel = document.getElementById(PANEL_ID);
+  if (!panel) return;
+
+  var activeId = null, ids = selectedIds();
+  if (ids.length === 1){
+    var el = findById(ids[0]);
+    if (el && isMathShape(el.tool)) activeId = el.tool;
+  }
+  if (!activeId && isMathShape(state.tool)) activeId = state.tool;
+  panel.querySelectorAll('.math-shape-btn').forEach(function(b){
+    b.classList.toggle('active', b.dataset.shape === activeId);
+  });
+
+  var trigger = document.querySelector('.shape-trigger');
+  if (trigger){
+    trigger.classList.toggle('active', !!activeId);
+    trigger.classList.toggle('has-selection', ids.length > 0 && !!activeId);
+  }
+
+  _syncPanelTab();
+
+  var target = _mathTarget();
+  var settingsSec = document.getElementById('math-settings');
+  var paramsSec = document.getElementById('math-params-section');
+  var hintEl = document.getElementById('math-hint');
+
+  if (!target){
+    settingsSec.hidden = true;
+    paramsSec.hidden = true;
+    if (hintEl) hintEl.textContent = 'یک شکل انتخاب کن یا از گرید بالا بکش';
+    return;
+  }
+
+  settingsSec.hidden = false;
+
+  var w, h, rot, locked;
+  if (target.mode === 'edit'){
+    var b = _origBounds(target.element);
+    w = Math.round(b.w); h = Math.round(b.h);
+    rot = target.element.rotation || 0;
+    locked = !!target.element.lockAspect;
+  } else {
+    w = mathDefaults.width; h = mathDefaults.height; rot = mathDefaults.rotation;
+    locked = mathDefaults.lockAspect;
+  }
+  document.getElementById('math-w').value = w;
+  document.getElementById('math-h').value = h;
+  document.getElementById('math-rot').value = rot;
+
+  var lockBtn = document.getElementById('math-lock');
+  if (lockBtn){ lockBtn.classList.toggle('active', locked); lockBtn.setAttribute('aria-pressed', locked); }
+  var snapBtn = document.getElementById('math-snap');
+  if (snapBtn){ snapBtn.classList.toggle('active', mathDefaults.snapGrid); snapBtn.setAttribute('aria-pressed', mathDefaults.snapGrid); }
+
+  var tool = target.mode === 'edit' ? target.element.tool : target.tool;
+  var current = target.mode === 'edit'
+    ? _sanitizeParams(tool, target.element.params)
+    : _sanitizeParams(tool, mathDefaults.params[tool] || {});
+
+  var container = document.getElementById('math-params-container');
+  container.innerHTML = '';
+  var schema = SHAPE_DEFS[tool].schema || [];
+  if (!schema.length){ paramsSec.hidden = true; }
+  else {
+    paramsSec.hidden = false;
+    schema.forEach(function(f){
+      var wrap = document.createElement('div');
+      if (f.type === 'toggle'){
+        wrap.className = 'math-param-toggle';
+        var cb = document.createElement('input');
+        cb.type = 'checkbox'; cb.id = 'mp_' + f.key;
+        cb.checked = !!current[f.key];
+        cb.addEventListener('change', function(){ _updateParam(tool, f.key, cb.checked); });
+        var lb = document.createElement('label');
+        lb.htmlFor = cb.id; lb.textContent = f.label;
+        wrap.appendChild(cb); wrap.appendChild(lb);
+      } else {
+        wrap.className = 'math-param';
+        var lbl = document.createElement('label'); lbl.textContent = f.label;
+        var inp = document.createElement('input');
+        inp.type = 'number';
+        inp.min = f.min != null ? f.min : '';
+        inp.max = f.max != null ? f.max : '';
+        inp.step = f.step != null ? f.step : 1;
+        inp.value = current[f.key];
+        inp.addEventListener('change', function(){
+          var v = parseFloat(inp.value);
+          if (!isFinite(v)) return;
+          _updateParam(tool, f.key, v);
+        });
+        wrap.appendChild(lbl); wrap.appendChild(inp);
+      }
+      container.appendChild(wrap);
+    });
+  }
+
+  if (hintEl){
+    hintEl.textContent = target.mode === 'edit'
+      ? 'تغییرات فوراً اعمال می‌شود'
+      : 'برای شکل‌های جدید ذخیره می‌شود';
+  }
+}
+
+function _updateParam(tool, key, value){
+  if (typeof canEdit === 'function' && !canEdit()){ denyEdit(); return; }
+  var t = _mathTarget();
+  if (!t) return;
+  if (t.mode === 'edit'){
+    if (t.element.locked){ toast('این شکل قفل است'); return; }
+    t.element.params = t.element.params || {};
+    t.element.params[key] = value;
+    pushHistory(); scheduleRender();
+  } else {
+    mathDefaults.params[tool] = mathDefaults.params[tool] || {};
+    mathDefaults.params[tool][key] = value;
+    _saveMathDefaults();
+  }
+  _syncPanel();
+}
+
+function _applySizeChange(){
+  if (typeof canEdit === 'function' && !canEdit()){ denyEdit(); return; }
+  var t = _mathTarget();
+  if (!t) return;
+  var wIn = document.getElementById('math-w'), hIn = document.getElementById('math-h'), rotIn = document.getElementById('math-rot');
+  var newW = num(parseFloat(wIn.value), 10, 5000, 200);
+  var newH = num(parseFloat(hIn.value), 10, 5000, 200);
+  var newRot = num(parseFloat(rotIn.value), -360, 360, 0);
+
+  if (t.mode === 'edit'){
+    var el = t.element;
+    if (el.locked){ toast('این شکل قفل است'); _syncPanel(); return; }
+    var b = _origBounds(el), ratio = b.w / (b.h || 1);
+    var lockActive = document.getElementById('math-lock').classList.contains('active');
+    if (lockActive){
+      var dW = Math.abs(newW - b.w), dH = Math.abs(newH - b.h);
+      if (dW > dH && dW > 0.5){ newH = newW / ratio; hIn.value = Math.round(newH); }
+      else if (dH > dW && dH > 0.5){ newW = newH * ratio; wIn.value = Math.round(newW); }
+    }
+    var cx = b.x + b.w/2, cy = b.y + b.h/2;
+    el.x1 = cx - newW/2; el.y1 = cy - newH/2;
+    el.x2 = cx + newW/2; el.y2 = cy + newH/2;
+    el.rotation = newRot;
+    pushHistory(); scheduleRender();
+  } else {
+    mathDefaults.width = newW; mathDefaults.height = newH; mathDefaults.rotation = newRot;
+    _saveMathDefaults();
+  }
+}
+
+// ═════════════════════════════════════════════════════════
+// Drawing pipeline for math shapes
+// ═════════════════════════════════════════════════════════
+document.addEventListener('pointerdown', function(e){
+  if (e.target !== canvas) return;
+  if (!isMathShape(state.tool)) return;
+  if (e.button === 1 || e.button === 2 || state.space) return;
+  if (e.button !== 0) return;
+  if (collab.active && !collab.isHost && !collab.canDraw){ denyEdit(); return; }
+  e.stopPropagation(); e.preventDefault();
+  if (typeof hideContextMenu === 'function') hideContextMenu();
+  if (typeof hideHint === 'function') hideHint();
+
+  document.body.classList.add('drawing-math');
+
+  var w = toWorld(e.clientX, e.clientY);
+  if (mathDefaults.snapGrid){
+    w.x = Math.round(w.x/GRID_SIZE)*GRID_SIZE;
+    w.y = Math.round(w.y/GRID_SIZE)*GRID_SIZE;
+  }
+  var tool = state.tool;
+  var initialParams = _sanitizeParams(tool, mathDefaults.params[tool] || SHAPE_DEFS[tool].params);
+
+  state.current = {
+    id: uid(), tool: tool,
+    color: state.color, fill: state.fill,
+    width: state.width, opacity: state.opacity,
+    x1: w.x, y1: w.y, x2: w.x, y2: w.y,
+    rotation: mathDefaults.rotation,
+    params: JSON.parse(JSON.stringify(initialParams))
+  };
+  state.dragging = { type: 'math-draw', sx: w.x, sy: w.y };
+  try { canvas.setPointerCapture(e.pointerId); } catch(err){}
+  scheduleRender();
+}, true);
+
+document.addEventListener('pointermove', function(e){
+  if (!state.dragging || state.dragging.type !== 'math-draw') return;
+  if (!state.current) return;
+  e.stopPropagation(); e.preventDefault();
+
+  var w = toWorld(e.clientX, e.clientY);
+  if (mathDefaults.snapGrid){
+    w.x = Math.round(w.x/GRID_SIZE)*GRID_SIZE;
+    w.y = Math.round(w.y/GRID_SIZE)*GRID_SIZE;
+  }
+  if (e.shiftKey){
+    var dx = w.x - state.dragging.sx, dy = w.y - state.dragging.sy;
+    var m = Math.max(Math.abs(dx), Math.abs(dy));
+    w.x = state.dragging.sx + Math.sign(dx||1)*m;
+    w.y = state.dragging.sy + Math.sign(dy||1)*m;
+  }
+  state.current.x2 = w.x; state.current.y2 = w.y;
+  scheduleRender();
+  _showHUD(e.clientX, e.clientY, Math.abs(w.x - state.dragging.sx), Math.abs(w.y - state.dragging.sy));
+}, true);
+
+document.addEventListener('pointerup', function(e){
+  if (!state.dragging || state.dragging.type !== 'math-draw') return;
+  if (!state.current) return;
+  e.stopPropagation(); e.preventDefault();
+
+  var w = toWorld(e.clientX, e.clientY);
+  if (mathDefaults.snapGrid){
+    w.x = Math.round(w.x/GRID_SIZE)*GRID_SIZE;
+    w.y = Math.round(w.y/GRID_SIZE)*GRID_SIZE;
+  }
+  if (e.shiftKey){
+    var dx = w.x - state.dragging.sx, dy = w.y - state.dragging.sy;
+    var m = Math.max(Math.abs(dx), Math.abs(dy));
+    w.x = state.dragging.sx + Math.sign(dx||1)*m;
+    w.y = state.dragging.sy + Math.sign(dy||1)*m;
+  }
+  state.current.x2 = w.x; state.current.y2 = w.y;
+
+  var bw = Math.abs(state.current.x2 - state.current.x1);
+  var bh = Math.abs(state.current.y2 - state.current.y1);
+
+  try { canvas.releasePointerCapture(e.pointerId); } catch(err){}
+  document.body.classList.remove('drawing-math');
+  _hideHUD();
+
+  if (bw < 4 || bh < 4){
+    state.current = null; state.dragging = null; scheduleRender(); return;
+  }
+  mathDefaults.params[state.current.tool] = JSON.parse(JSON.stringify(state.current.params));
+  _saveMathDefaults();
+
+  var el = state.current;
+  state.current = null; state.dragging = null;
+  state.elements.push(el);
+  pushHistory(); scheduleRender();
+  if (typeof scheduleRenderLayers === 'function') scheduleRenderLayers();
+  _syncPanel();
+}, true);
+
+document.addEventListener('pointercancel', function(){
+  if (state.dragging && state.dragging.type === 'math-draw'){
+    state.current = null; state.dragging = null;
+    document.body.classList.remove('drawing-math');
+    _hideHUD(); scheduleRender();
+  }
+}, true);
+
+function _showHUD(cx, cy, w, h){
+  var hud = document.getElementById('math-hud');
+  if (!hud) return;
+  hud.textContent = Math.round(w) + ' × ' + Math.round(h);
+  hud.classList.add('show');
+  var pad = 14, x = cx + pad, y = cy + pad;
+  var rect = hud.getBoundingClientRect();
+  if (x + rect.width > window.innerWidth - 8) x = cx - rect.width - pad;
+  if (y + rect.height > window.innerHeight - 8) y = cy - rect.height - pad;
+  hud.style.left = x + 'px'; hud.style.top = y + 'px';
+}
+function _hideHUD(){ var hud = document.getElementById('math-hud'); if (hud) hud.classList.remove('show'); }
+
+// Boot
+if (document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', _initPanel);
+} else {
+  _initPanel();
+}
+
+window.NegarShapes = {
+  mathShapes: MATH_SHAPE_IDS,
+  defaults: mathDefaults,
+  resync: _syncPanel
+};
+
+})();
+
 })();
 
