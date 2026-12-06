@@ -5039,5 +5039,18 @@ window.addEventListener('beforeunload', function(){
 
 logger.info('Negar v' + APP_VERSION + ' ready');
 logger.info('Author: github.com/here-is-leo');
+  // ═════════════════════════════════════════════════════════
+// Expose internals for the collaboration module (collab.js)
+// ═════════════════════════════════════════════════════════
+window.__negar = {
+  state: state,
+  canvas: canvas,
+  sanitizeElement: sanitizeElement,
+  sanitizeElementsList: sanitizeElementsList,
+  findById: findById,
+  scheduleRender: scheduleRender,
+  uid: uid,
+  num: num
+};
 })();
 
